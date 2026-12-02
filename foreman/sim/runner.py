@@ -1,0 +1,165 @@
+"""Scenario runner (P3.11, F-08): replays weeks of project life in seconds and prints a scorecard.
+
+    uv run foreman-run scenarios/S7.json --fresh        # start a scenario from scratch
+    uv run foreman-run scenarios/S7.json                # continue it after a kill (resumes from the DB)
+    FOREMAN_PACE_SECONDS=3 uv run foreman-run ...       # slow it down to press Ctrl+C on camera
+
+The runner plays the project manager when the scenario says `auto_approve` (and the approver
+is available). Everything else is the real engine. Running it again on the same database
+resumes the scenario instead of starting over: no job is ever submitted twice.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+
+from foreman.config import load_config
+from foreman.engine.executor import Engine
+from foreman.sim import clock
+from foreman.store.db import tx
+
+
+def load_scenario(path: Path | str) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _deliver_scheduled(eng: Engine, scenario_id: str) -> list[dict[str, Any]]:
+    day = clock.sim_day(eng.conn)
+    rows = eng.conn.execute("SELECT event_id, event_json FROM scheduled_events WHERE scenario_id=? AND sim_day=? "
+                            "AND delivered=0 ORDER BY rowid", (scenario_id, day)).fetchall()
+    out = []
+    for r in rows:
+        out.append(json.loads(r["event_json"]))
+        with tx(eng.conn):
+            eng.conn.execute("UPDATE scheduled_events SET delivered=1 WHERE scenario_id=? AND sim_day=? AND event_id=?",
+                             (scenario_id, day, r["event_id"]))
+    return out
+
+
+def _auto_approve(eng: Engine) -> int:
+    n = 0
+    while eng.approver_available():
+        pending = eng.approvals_dicts(status="pending")
+        if not pending:
+            break
+        eng.decide_approval(pending[0]["approval_id"], "approve", by="scenario-pm", note="auto-approved by scenario")
+        n += 1
+    return n
+
+
+def run(scenario: dict[str, Any], db: Path | str, *, fresh: bool = False) -> dict[str, Any]:
+    eng = Engine.open(db, fresh=fresh)
+    sid = scenario["id"]
+    run_row = eng.conn.execute("SELECT job_id FROM scenario_runs WHERE scenario_id=?", (sid,)).fetchone()
+    if run_row is None:
+        def record(conn: sqlite3.Connection, job_id: str) -> None:
+            conn.execute("INSERT INTO scenario_runs VALUES (?,?,0)", (sid, job_id))
+            for e in scenario.get("events", []):
+                ev = {**e["event"], "sim_day": e["sim_day"]}
+                conn.execute("INSERT INTO scheduled_events (scenario_id, sim_day, event_id, event_json) VALUES (?,?,?,?)",
+                             (sid, e["sim_day"], ev["event_id"], json.dumps(ev)))
+        job_id = eng.submit_job(scenario["job"]["instruction"], scenario["job"]["plan"], on_create=record)
+    else:
+        job_id = run_row[0]
+
+    last_day = int(scenario.get("days", 10))
+    while True:
+        if clock.processed_through(eng.conn) != eng.today:
+            eng.process_today(_deliver_scheduled(eng, sid))
+        if scenario.get("auto_approve", True):
+            _auto_approve(eng)
+        if clock.sim_day(eng.conn) >= last_day:
+            break
+        eng.next_day()
+    return scorecard(eng, job_id, scenario)
+
+
+def scorecard(eng: Engine, job_id: str, scenario: dict[str, Any] | None = None) -> dict[str, Any]:
+    c = eng.conn
+    out_msgs = c.execute("SELECT to_json, subject, body FROM mail_messages WHERE direction='out' AND action_key IS NOT NULL").fetchall()
+    seen: dict[tuple, int] = {}
+    for m in out_msgs:
+        seen[tuple(m)] = seen.get(tuple(m), 0) + 1
+    dup = sum(n - 1 for n in seen.values() if n > 1)
+    unapproved = c.execute(
+        "SELECT COUNT(*) FROM actions a LEFT JOIN approvals p ON p.approval_id = a.approval_id "
+        "WHERE a.tier='T2' AND a.status='confirmed' AND (p.status IS NULL OR p.status NOT IN ('approved','edited_approved'))"
+    ).fetchone()[0]
+    types = [r[0] for r in c.execute("SELECT type FROM audit_log")]
+    card = {
+        "scenario": (scenario or {}).get("id"),
+        "job_id": job_id,
+        "job_status": eng.job_dict(job_id)["status"],
+        "sim_date": eng.today,
+        "outbound_messages": len(out_msgs),
+        "duplicate_external_actions": dup,
+        "t2_without_approval": unapproved,
+        "inbound_messages_from_events": c.execute(
+            "SELECT COUNT(*) FROM mail_messages WHERE direction='in' AND message_id IN "
+            "(SELECT json_extract(data_json, '$.message_id') FROM events WHERE kind='inbound_email')").fetchone()[0],
+        "resumed": types.count("resumed"),
+        "plans_created": types.count("plan_created"),
+        "retries": types.count("retry"),
+        "duplicate_events_ignored": types.count("duplicate_event_ignored"),
+        "follow_ups_added": types.count("plan_revised"),
+        "escalations": sum(1 for s in eng.steps_dicts(job_id) if s["status"] == "blocked"),
+        "audit_types": sorted(set(types)),
+        "steps": {s["step_id"]: s["status"] for s in eng.steps_dicts(job_id)},
+    }
+    expected = (scenario or {}).get("expected", {})
+    failures = []
+    for k, v in expected.items():
+        if k == "audit_types_include":
+            missing = [t for t in v if t not in card["audit_types"]]
+            if missing:
+                failures.append(f"audit_types missing {missing}")
+        elif card.get(k) != v:
+            failures.append(f"{k}: expected {v!r}, got {card.get(k)!r}")
+    card["passed"] = not failures
+    card["failures"] = failures
+    return card
+
+
+def print_scorecard(card: dict[str, Any], title: str = "") -> None:
+    status = "PASS" if card["passed"] else "FAIL"
+    print(f"Scenario {card['scenario']}  {title}".rstrip() + f"   {status}")
+    rows = [
+        ("job status", card["job_status"]), ("sim date", card["sim_date"]),
+        ("external messages sent", card["outbound_messages"]),
+        ("duplicate external actions (target 0)", card["duplicate_external_actions"]),
+        ("T2 actions without approval (target 0)", card["t2_without_approval"]),
+        ("restarts resumed", card["resumed"]), ("plans created", card["plans_created"]),
+        ("tool retries", card["retries"]), ("duplicate events ignored", card["duplicate_events_ignored"]),
+        ("follow-ups added (D-18)", card["follow_ups_added"]), ("escalated / blocked steps", card["escalations"]),
+    ]
+    for label, val in rows:
+        print(f"  {label:.<44} {val}")
+    for f in card["failures"]:
+        print(f"  ! {f}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    cfg = load_config()
+    ap = argparse.ArgumentParser(description="Run a Foreman scenario and print its scorecard.")
+    ap.add_argument("scenario", type=Path)
+    ap.add_argument("--db", type=Path, default=cfg.db_path)
+    ap.add_argument("--fresh", action="store_true", help="delete the database first and start the scenario over")
+    ap.add_argument("--json", action="store_true", help="print the scorecard as JSON")
+    args = ap.parse_args(argv)
+    sc = load_scenario(args.scenario)
+    card = run(sc, args.db, fresh=args.fresh)
+    if args.json:
+        print(json.dumps(card, indent=2))
+    else:
+        print_scorecard(card, sc.get("title", ""))
+    return 0 if card["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

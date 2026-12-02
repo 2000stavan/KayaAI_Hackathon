@@ -1,0 +1,102 @@
+{
+  "id": "S8",
+  "title": "Duplicate event",
+  "days": 5,
+  "auto_approve": true,
+  "job": {
+    "instruction": "Chase the late switchgear submittal and tell me when it will arrive.",
+    "plan": [
+      {
+        "type": "query",
+        "title": "Find submittals more than 7 working days late",
+        "tool": "read_submittal_log",
+        "inputs": {
+          "late_by_days_min": 7
+        },
+        "reason": "Need the list of late submittals to chase."
+      },
+      {
+        "type": "act",
+        "title": "Chase Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-07",
+          "about": "SUB-26-05",
+          "round": 1
+        },
+        "depends_on": [
+          1
+        ],
+        "reason": "SUB-26-05 is 10 working days late and drives the switchgear install (A-2140)."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Kestrel's reply about SUB-26-05 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-07",
+            "entity": "SUB-26-05"
+          }
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "Give the vendor time to reply before chasing again (timing from policy D-18)."
+      },
+      {
+        "type": "report",
+        "title": "Report back to the PM",
+        "depends_on": [
+          3
+        ],
+        "reason": "Close out the job."
+      }
+    ]
+  },
+  "notes": "The same reply event is delivered twice (day 2 and day 3). It must be processed once.",
+  "events": [
+    {
+      "sim_day": 2,
+      "event": {
+        "event_id": "EVT-0101",
+        "kind": "inbound_email",
+        "data": {
+          "message_id": "MSG-1001",
+          "from": "skyler.grant@kestrel.example.com",
+          "to": [
+            "sam.rivera@alpha-gc.example.com"
+          ],
+          "subject": "RE: SUB-26-05: follow-up",
+          "body": "Hi Sam, sorry again. Revised SUB-26-05 drawings will be with you Tuesday, pending the bus bracing answer."
+        }
+      }
+    },
+    {
+      "sim_day": 3,
+      "event": {
+        "event_id": "EVT-0101",
+        "kind": "inbound_email",
+        "data": {
+          "message_id": "MSG-1001",
+          "from": "skyler.grant@kestrel.example.com",
+          "to": [
+            "sam.rivera@alpha-gc.example.com"
+          ],
+          "subject": "RE: SUB-26-05: follow-up",
+          "body": "Hi Sam, sorry again. Revised SUB-26-05 drawings will be with you Tuesday, pending the bus bracing answer."
+        }
+      }
+    }
+  ],
+  "expected": {
+    "job_status": "done",
+    "outbound_messages": 1,
+    "duplicate_events_ignored": 1,
+    "inbound_messages_from_events": 1,
+    "duplicate_external_actions": 0
+  }
+}

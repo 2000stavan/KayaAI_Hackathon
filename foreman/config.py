@@ -20,6 +20,8 @@ class Config:
     db_path: Path
     data_dir: Path
     schemas_dir: Path
+    retry_scale: float = 1.0      # multiplies retry backoff seconds (tests use 0)
+    crash_at: str | None = None   # TEST ONLY: "after_intended" | "after_send" -> hard exit, like a kill
 
 
 def load_config() -> Config:
@@ -33,4 +35,6 @@ def load_config() -> Config:
         db_path=db,
         data_dir=REPO_ROOT / "data" / "project_alpha",
         schemas_dir=REPO_ROOT / "schemas",
+        retry_scale=float(os.getenv("FOREMAN_RETRY_SCALE", "1") or 1),
+        crash_at=os.getenv("FOREMAN_CRASH_AT") or None,
     )

@@ -58,24 +58,24 @@
 - [x] P2.8 `expected/impact_examples.json`: 3 hand-computed CPM answers
 - [x] P2.9 `docs/sources.md`: every external URL and its use
 - [x] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly). **Every file read uses `encoding="utf-8"`** (plus `newline=""` for CSV): Windows defaults to cp1252 and breaks on `§` and `–`
-- [ ] P2.11 Freeze: tag `data-v1`
+- [x] P2.11 Freeze: tag `data-v1` (commit `a3c7215`)
 
 **Done when:** loader passes with 0 broken references; tag pushed.
 
 ## P3: Durable core (A · Thu)
-- [ ] P3.1 `store/db.py`: SQLite connection, migrations for all tables in 06 §16, transaction helper
-- [ ] P3.2 `store/audit.py`: append-only audit writer (plain-English `summary` required)
-- [ ] P3.3 `world/mail_service.py`: own table, `send(action_key, payload)` with UNIQUE key (returns existing on repeat), `lookup(key)`, fault injection (`tool_faults`)
-- [~] P3.4 `trust/tiers.py`: tier policy from the tool registry; `effective_tier = max(policy, model, confidence escalation)`
-- [ ] P3.5 Action keys: `sha256(job|step|type|recipient|round)[:16]`
-- [ ] P3.6 `engine/executor.py`: step state machine; `intended → send → confirmed` with commits; pace sleeps (`FOREMAN_PACE_SECONDS`)
-- [ ] P3.7 Approval gate: create approval for T2; `decide_approval` approve / reject / edit
-- [ ] P3.8 `sim/clock.py`: `advance_clock` day by day; `sim/events.py`: event intake with `event_id` dedupe
-- [ ] P3.9 `engine/resume.py`: reconcile `intended` actions; reset `running` → `ready`; keep waits; audit `resumed`
-- [ ] P3.10 Retry with backoff (3×) → `blocked` → retry next sim day (F-19)
-- [ ] P3.11 `sim/runner.py` CLI: `foreman-run scenario S7 --pace 3` + scorecard printer
-- [ ] P3.12 Tests: S7 kill variants 2 and 3 (kill via subprocess), S8 duplicate event, T2 never without approval, email requested as T1 forced to T2
-- [ ] P3.13 `foreman/policy.py`: `FOLLOW_UP_POLICY` table (D-18, `docs/05-ARCHITECTURE.md` §5a) plus a function that fills `wait.deadline_sim_date` and `wait.on_timeout` from it (working days; open-promise deadline shift). Tests: model-supplied timings are overwritten; 3rd chase is never created; escalation after round 2
+- [x] P3.1 `store/db.py`: SQLite connection, migrations for all tables in 06 §16, transaction helper
+- [x] P3.2 `store/audit.py`: append-only audit writer (plain-English `summary` required)
+- [x] P3.3 `world/mail_service.py`: own table, `send(action_key, payload)` with UNIQUE key (returns existing on repeat), `lookup(key)`, fault injection (`tool_faults`)
+- [x] P3.4 `trust/tiers.py`: tier policy from the tool registry; `effective_tier = max(policy, model, confidence escalation)`
+- [x] P3.5 Action keys: `sha256(job|step|type|recipient|round)[:16]`
+- [x] P3.6 `engine/executor.py`: step state machine; `intended → send → confirmed` with commits; pace sleeps (`FOREMAN_PACE_SECONDS`)
+- [x] P3.7 Approval gate: create approval for T2; `decide_approval` approve / reject / edit
+- [x] P3.8 `sim/clock.py`: `advance_clock` day by day; `sim/events.py`: event intake with `event_id` dedupe
+- [x] P3.9 `engine/resume.py`: reconcile `intended` actions; reset `running` → `ready`; keep waits; audit `resumed`
+- [x] P3.10 Retry with backoff (3×) → `blocked` → retry next sim day (F-19)
+- [x] P3.11 `sim/runner.py` CLI: `foreman-run scenario S7 --pace 3` + scorecard printer
+- [x] P3.12 Tests: S7 kill variants 2 and 3 (kill via subprocess), S8 duplicate event, T2 never without approval, email requested as T1 forced to T2
+- [x] P3.13 `foreman/policy.py`: `FOLLOW_UP_POLICY` table (D-18, `docs/05-ARCHITECTURE.md` §5a) plus a function that fills `wait.deadline_sim_date` and `wait.on_timeout` from it (working days; open-promise deadline shift). Tests: model-supplied timings are overwritten; 3rd chase is never created; escalation after round 2
 
 **Done when:** a real Ctrl+C mid-send → restart → exactly 1 message; S8 passes.
 
@@ -148,3 +148,4 @@
 | 2 Dec | Review fixes | Teammate's P1 review: `ToolError` for caller errors, unknown job IDs are errors (no invented jobs), UTF-8 reads, Windows setup in README. 34 tests pass |
 | 2 Dec | D-18 | Follow-up and escalation timing moved to code policy; added P3.13, updated P4.5 and docs 03, 04, 05 §5a, 06, 10 |
 | 2 Dec | P2 built | Project Alpha dataset (25 activities, 15 submittals, 6 POs, 16 emails, 13 UFGS refs verified on wbdg.org) plus `expected/` answers checked by a separate script; `uv run foreman-load` validates every cross-reference and loads SQLite. 51 tests pass. **Left:** P2.11 tag `data-v1` on commit; details in `docs/07-MOCK-DATA.md` §8 |
+| 2 Dec | P3 built | Durable core: SQLite store with explicit transactions, audit log, mail service keyed by action key, approval gate (T2 always; low-confidence T1 escalated), reversible writes with old values, D-18 follow-up policy (`foreman/policy.py`), retries (D-19), event intake with dedupe, simulated days, `resume()`, and `uv run foreman-run`. Scenarios S1, S1-escalate (new: round 2 then escalate), S6, S7, S8 use **scripted plans** until the P4 planner exists. S1's reply moved to day 2 so it lands before the 3-working-day deadline. Kill tests: hard exit at both crash points (`FOREMAN_CRASH_AT`, test only) and a real external SIGKILL mid-send. 74 tests pass |

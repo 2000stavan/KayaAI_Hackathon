@@ -1,0 +1,209 @@
+"""Tool implementations against the simulated world (Project Alpha in SQLite).
+
+- T0 read tools: return {"rows": [...], "sources": [...]} and change nothing.
+- T1 write tools: apply a reversible change, keyed by action key (re-applying is a no-op), and
+  return before/after so it can be undone.
+- T2 tools: never run here directly. `build_payload` drafts what WOULD be sent; the executor
+  sends it through the mail service only after human approval.
+
+Tools that later phases provide (list_promises: P5, compute_impact: P6, lead_time_specialist:
+P8) are simply not registered yet, so a step using them ends `unsupported` instead of faking it.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Callable
+from typing import Any
+
+from foreman.calendar import working_days_between
+
+INTERNAL_FROM = "sam.rivera@alpha-gc.example.com"  # PM mailbox (project.json approver CON-01)
+
+
+class ToolInputError(ValueError):
+    """The step's inputs are wrong or point at something that doesn't exist."""
+
+
+def _rows(conn: sqlite3.Connection, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(sql, args).fetchall()]
+
+
+# ------------------------------------------------------------------ T0 read tools
+
+def read_submittal_log(conn, inputs, today):
+    rows = _rows(conn, "SELECT * FROM submittals ORDER BY submittal_id")
+    if inputs.get("status"):
+        rows = [r for r in rows if r["status"] == inputs["status"]]
+    for r in rows:
+        late = working_days_between(r["required_by_sim_date"], today)
+        r["working_days_late"] = late if r["status"] == "not_submitted" and late > 0 else 0
+    if inputs.get("late_by_days_min") is not None:
+        rows = [r for r in rows if r["working_days_late"] > int(inputs["late_by_days_min"])]
+    return {"rows": rows, "sources": [{"type": "submittal", "ref": r["submittal_id"]} for r in rows]}
+
+
+def read_mailbox(conn, inputs, today):
+    rows = _rows(conn, "SELECT message_id, thread_id, direction, sim_date, from_addr, subject, body, in_reply_to "
+                       "FROM mail_messages ORDER BY sim_date, message_id")
+    if inputs.get("vendor_id"):
+        emails = {r["email"] for r in _rows(conn, "SELECT email FROM contacts WHERE vendor_id = ?", (inputs["vendor_id"],))}
+        rows = [r for r in rows if r["from_addr"] in emails]
+    if inputs.get("entity_id"):
+        e = inputs["entity_id"]
+        rows = [r for r in rows if e in (r["subject"] or "") or e in (r["body"] or "")]
+    if inputs.get("since"):
+        rows = [r for r in rows if r["sim_date"] >= inputs["since"]]
+    return {"rows": rows, "sources": [{"type": "email", "ref": r["message_id"]} for r in rows]}
+
+
+def read_schedule(conn, inputs, today):
+    if inputs.get("activity_id"):
+        rows = _rows(conn, "SELECT * FROM activities WHERE activity_id = ?", (inputs["activity_id"],))
+        if not rows:
+            raise ToolInputError(f"activity {inputs['activity_id']} not found")
+    else:
+        rows = _rows(conn, "SELECT * FROM activities ORDER BY activity_id")
+    links = _rows(conn, "SELECT * FROM activity_links")
+    return {"rows": rows, "links": links, "sources": [{"type": "activity", "ref": r["activity_id"]} for r in rows]}
+
+
+def read_pos(conn, inputs, today):
+    if inputs.get("po_id"):
+        rows = _rows(conn, "SELECT * FROM pos WHERE po_id = ?", (inputs["po_id"],))
+        if not rows:
+            raise ToolInputError(f"PO {inputs['po_id']} not found")
+    else:
+        rows = _rows(conn, "SELECT * FROM pos ORDER BY po_id")
+    for r in rows:
+        r["lines"] = _rows(conn, "SELECT * FROM po_lines WHERE po_id = ? ORDER BY line", (r["po_id"],))
+    return {"rows": rows, "sources": [{"type": "po", "ref": r["po_id"]} for r in rows]}
+
+
+def read_vendors(conn, inputs, today):
+    sql, args = "SELECT * FROM vendors", ()
+    if inputs.get("vendor_id"):
+        sql, args = sql + " WHERE vendor_id = ?", (inputs["vendor_id"],)
+    rows = _rows(conn, sql + " ORDER BY vendor_id", args)
+    for r in rows:
+        r["contacts"] = _rows(conn, "SELECT * FROM contacts WHERE vendor_id = ?", (r["vendor_id"],))
+    return {"rows": rows, "sources": [{"type": "vendor", "ref": r["vendor_id"]} for r in rows]}
+
+
+def read_spec_index(conn, inputs, today):
+    sql, args = "SELECT * FROM spec_index", ()
+    if inputs.get("spec_ref"):
+        sql, args = sql + " WHERE spec_ref = ?", (inputs["spec_ref"],)
+    rows = _rows(conn, sql, args)
+    return {"rows": rows, "sources": [{"type": "spec", "ref": r["spec_ref"]} for r in rows]}
+
+
+# ------------------------------------------------------------------ T1 reversible writes
+
+LOG_FIELDS = {"status", "submitted_sim_date", "required_by_sim_date"}
+
+
+def update_log_field(conn, inputs, today, action_key):
+    sid, field, value = inputs.get("submittal_id"), inputs.get("field"), inputs.get("value")
+    if field not in LOG_FIELDS:
+        raise ToolInputError(f"field {field!r} can't be updated (allowed: {sorted(LOG_FIELDS)})")
+    row = conn.execute(f"SELECT {field} FROM submittals WHERE submittal_id = ?", (sid,)).fetchone()
+    if not row:
+        raise ToolInputError(f"submittal {sid} not found")
+    before = row[0]
+    conn.execute(f"UPDATE submittals SET {field} = ? WHERE submittal_id = ?", (value, sid))
+    return {"before": {field: before}, "after": {field: value},
+            "sources": [{"type": "submittal", "ref": sid, "locator": {"field": field}}]}
+
+
+def add_internal_note(conn, inputs, today, action_key):
+    conn.execute("INSERT INTO internal_notes (action_key, entity_id, note, sim_date) VALUES (?,?,?,?) "
+                 "ON CONFLICT(action_key) DO NOTHING", (action_key, inputs.get("entity_id"), inputs.get("note", ""), today))
+    return {"before": None, "after": {"note": inputs.get("note", "")}, "sources": []}
+
+
+def create_draft(conn, inputs, today, action_key):
+    payload = build_payload(conn, "send_email", inputs, today)
+    conn.execute("INSERT INTO drafts (action_key, payload_json, sim_date) VALUES (?,?,?) ON CONFLICT(action_key) DO NOTHING",
+                 (action_key, json.dumps(payload), today))
+    return {"before": None, "after": {"draft": payload}, "sources": payload.get("sources", [])}
+
+
+# ------------------------------------------------------------------ T2 payloads (sent only after approval)
+
+def resolve_recipient(conn: sqlite3.Connection, vendor_id: str, today: str) -> tuple[dict[str, Any], str | None]:
+    """Primary vendor contact, or their delegate while they are out of office (S2)."""
+    if not conn.execute("SELECT 1 FROM vendors WHERE vendor_id = ?", (vendor_id,)).fetchone():
+        raise ToolInputError(f"vendor {vendor_id} not found")
+    # Primary contact = first listed in vendors.csv contact_ids, which is the lowest contact_id.
+    c = conn.execute("SELECT * FROM contacts WHERE vendor_id = ? ORDER BY contact_id LIMIT 1", (vendor_id,)).fetchone()
+    if c is None:
+        raise ToolInputError(f"vendor {vendor_id} has no contact")
+    c = dict(c)
+    ooo = c.get("out_of_office_until")
+    if ooo and ooo > today and c.get("delegate_id"):
+        dlg = dict(conn.execute("SELECT * FROM contacts WHERE contact_id = ?", (c["delegate_id"],)).fetchone())
+        return dlg, f"{c['name']} is out of office until {ooo}; sent to their named delegate {dlg['name']}."
+    return c, None
+
+
+def _entity_line(conn, about: str) -> tuple[str, list[dict[str, Any]]]:
+    s = conn.execute("SELECT * FROM submittals WHERE submittal_id = ?", (about,)).fetchone()
+    if s:
+        return (f"{about} ({s['description']}) was due on {s['required_by_sim_date']}",
+                [{"type": "submittal", "ref": about, "locator": {"field": "required_by_sim_date"}}])
+    p = conn.execute("SELECT * FROM pos WHERE po_id = ?", (about,)).fetchone()
+    if p:
+        return f"{about} ({p['description']})", [{"type": "po", "ref": about}]
+    raise ToolInputError(f"{about} is not a known submittal or PO")
+
+
+def build_payload(conn: sqlite3.Connection, tool: str, inputs: dict[str, Any], today: str) -> dict[str, Any]:
+    """Draft for an irreversible action. Deterministic wording (P4 may let the model draft the text)."""
+    if tool == "issue_po":
+        if not inputs.get("vendor_id") or not inputs.get("lines"):
+            raise ToolInputError("issue_po needs vendor_id and lines")
+        return {"vendor_id": inputs["vendor_id"], "lines": inputs["lines"], "sources": [{"type": "vendor", "ref": inputs["vendor_id"]}]}
+    sources: list[dict[str, Any]] = []
+    note = None
+    if inputs.get("to"):
+        to = list(inputs["to"])
+        contact_id = None
+    elif inputs.get("to_vendor"):
+        contact, note = resolve_recipient(conn, inputs["to_vendor"], today)
+        to, contact_id = [contact["email"]], contact["contact_id"]
+        sources.append({"type": "vendor", "ref": inputs["to_vendor"]})
+    else:
+        raise ToolInputError(f"{tool} needs 'to' or 'to_vendor'")
+    subject, body = inputs.get("subject"), inputs.get("body") or inputs.get("message")
+    about, round_ = inputs.get("about"), int(inputs.get("round", 1))
+    if about:
+        line, src = _entity_line(conn, about)
+        sources += src
+        if not subject:
+            subject = f"{about}: follow-up" + (f" (reminder {round_})" if round_ > 1 else "")
+        if not body:
+            greeting = "Following up again" if round_ > 1 else "Following up"
+            body = (f"{greeting} on {line}. We have not received it yet and it affects our schedule. "
+                    f"Please confirm the date we will receive it.\n\nProject Alpha project team")
+    if not subject or not body:
+        raise ToolInputError(f"{tool} needs a subject and body (or an 'about' entity to write them from)")
+    payload = {"to": to, "cc": list(inputs.get("cc", [])), "subject": subject, "body": body,
+               "in_reply_to": inputs.get("in_reply_to"), "sources": sources}
+    if contact_id:
+        payload["recipient_contact_id"] = contact_id
+    if note:
+        payload["routing_note"] = note
+    return payload
+
+
+READ_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
+    "read_submittal_log": read_submittal_log, "read_mailbox": read_mailbox, "read_schedule": read_schedule,
+    "read_pos": read_pos, "read_vendors": read_vendors, "read_spec_index": read_spec_index,
+}
+WRITE_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
+    "update_log_field": update_log_field, "add_internal_note": add_internal_note, "create_draft": create_draft,
+}
+SEND_TOOLS = {"send_email", "notify_external"}
+IRREVERSIBLE_TOOLS = SEND_TOOLS | {"issue_po"}

@@ -22,6 +22,7 @@
 | D-16 | 2 Dec | **Confidence = product of factors** for promises, impacts and steps; **minimum** for report lines | 05 left "product or minimum" open | Minimum everywhere |
 | D-17 | 2 Dec | **One tool list** (06 §15) is the source of truth; 05 §5 tier policy matches it. `lead_time_specialist` is T0 | 05 and 06 listed different tool names | Two lists |
 | D-18 | 2 Dec | **Follow-up and escalation timing is code policy** (`FOLLOW_UP_POLICY`, 05 §5a). The model chooses *what* to wait for (wait condition); the code sets the deadline and `on_timeout`, overwriting any model values. Default: wait 3 working days → chase round 2 → wait 3 more → escalate to a person; max 2 chases per vendor per item | Same job must chase on the same days every run (S1 testable); the model must not decide how often external emails go out; FR-05 and TASKS disagreed on when to escalate | Model writes `on_timeout` in the plan |
+| D-19 | 2 Dec | **Tool retries: 3 attempts per sim day** (waits 1 s, 2 s), then the step is `blocked` and retried once on the next working day; still failing → needs a person. Constants in `foreman/policy.py` | FR-35 ("max 3") and F-19 ("1, 2, 4 s, up to 3") disagreed on whether 3 meant attempts or retries; S6 expects "fails 3 times → blocked → next day succeeds" | 1 attempt + 3 retries per day |
 
 *Add new decisions here with the date. Never silently change a frozen decision.*
 

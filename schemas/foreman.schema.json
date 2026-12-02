@@ -122,7 +122,7 @@
           "type": "object", "additionalProperties": false,
           "required": ["action"],
           "properties": {
-            "action": { "enum": ["follow_up", "escalate", "flag"] },
+            "action": { "enum": ["follow_up", "escalate", "flag", "continue"] },
             "next_round": { "type": "integer" },
             "escalate_after_round": { "type": "integer" }
           }

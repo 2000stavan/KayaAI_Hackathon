@@ -1,0 +1,70 @@
+{
+  "id": "S1-escalate",
+  "title": "No reply: follow-up then escalate",
+  "days": 12,
+  "auto_approve": true,
+  "job": {
+    "instruction": "Chase the late switchgear submittal and tell me when it will arrive.",
+    "plan": [
+      {
+        "type": "query",
+        "title": "Find submittals more than 7 working days late",
+        "tool": "read_submittal_log",
+        "inputs": {
+          "late_by_days_min": 7
+        },
+        "reason": "Need the list of late submittals to chase."
+      },
+      {
+        "type": "act",
+        "title": "Chase Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-07",
+          "about": "SUB-26-05",
+          "round": 1
+        },
+        "depends_on": [
+          1
+        ],
+        "reason": "SUB-26-05 is 10 working days late and drives the switchgear install (A-2140)."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Kestrel's reply about SUB-26-05 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-07",
+            "entity": "SUB-26-05"
+          }
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "Give the vendor time to reply before chasing again (timing from policy D-18)."
+      },
+      {
+        "type": "report",
+        "title": "Report back to the PM",
+        "depends_on": [
+          3
+        ],
+        "reason": "Close out the job."
+      }
+    ]
+  },
+  "notes": "No reply at all. D-18: chase round 2 after 3 working days, escalate to a person after round 2. Never a 3rd chase.",
+  "events": [],
+  "expected": {
+    "job_status": "needs_human",
+    "outbound_messages": 2,
+    "duplicate_external_actions": 0,
+    "t2_without_approval": 0,
+    "follow_ups_added": 1,
+    "escalations": 1
+  }
+}

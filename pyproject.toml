@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 foreman-mcp = "foreman.mcp_server:main"
 foreman-load = "foreman.world.loader:main"
+foreman-run = "foreman.sim.runner:main"
 
 [build-system]
 requires = ["hatchling"]

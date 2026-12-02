@@ -16,6 +16,7 @@ import csv
 import json
 import sqlite3
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -337,6 +338,20 @@ WORLD_TABLES = ["po_lines", "pos", "submittals", "spec_index", "contacts", "vend
                 "activity_links", "activities", "project_meta"]
 
 
+@contextmanager
+def _atomic(conn: sqlite3.Connection):
+    """Explicit transaction that works whether the connection autocommits or not."""
+    if conn.in_transaction:
+        conn.execute("COMMIT")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
 def _none(s: str) -> str | None:
     return s or None
 
@@ -352,7 +367,7 @@ def load_into_db(conn: sqlite3.Connection, ds: Dataset) -> dict[str, int]:
         raise DatasetError(f"Project Alpha dataset has {len(problems)} problem(s):\n  - " + "\n  - ".join(problems))
     conn.executescript(WORLD_SCHEMA)
     seed_ids = [m["message_id"] for m in ds.messages]
-    with conn:
+    with _atomic(conn):
         for t in WORLD_TABLES:
             conn.execute(f"DELETE FROM {t}")
         conn.executemany("DELETE FROM mail_messages WHERE message_id = ?", [(i,) for i in seed_ids])
