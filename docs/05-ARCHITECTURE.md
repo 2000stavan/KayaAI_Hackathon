@@ -159,6 +159,11 @@ Starts at 1.0; ×0.6 if a required input is assumed; ×0.5 if the tool's output 
 **Bands:** ≥ 0.80 high · 0.50–0.79 medium (flagged) · < 0.50 low → `needs_human=true`.
 *Factors are first guesses, to be tuned on Thursday or Friday; document the final values in the README.*
 
+**Tuning watch-out (multiplying compounds quickly):** a few moderate weaknesses together fall below 0.5. Example: soft date (0.75) × entity matched by keywords (0.8) × unknown sender (0.7) = **0.42** → `needs_human`. That may be the right behaviour, but if it happens often the demo fills up with hand-offs.
+- **Fri check:** after running the scenarios, count how many items land in each band. If more than ~1 in 4 promises go to a human, raise the partial-pass factors (e.g. soft date 0.85, keyword match 0.85) rather than lowering the 0.5 threshold.
+- A quote that isn't found word for word is **never** tuned; it always rejects the promise.
+- Record the final factors and the band counts in the README.
+
 ## 7. Citation checker
 
 Every source uses the `Source` format from [06 §1](06-DATA-MODEL.md): `{ type, ref, locator, label }`. `ref` is always the ID being cited; `locator` holds the optional detail.
