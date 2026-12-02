@@ -6,9 +6,9 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=2.16.0",
     "jsonschema>=4.26.0",
     "mcp[cli]>=2.3.0",
+    "openai>=3.62.2",
     "python-dateutil>=4.0.0",
     "python-dotenv>=1.2.4",
 ]
@@ -17,6 +17,7 @@ dependencies = [
 foreman-mcp = "foreman.mcp_server:main"
 foreman-load = "foreman.world.loader:main"
 foreman-run = "foreman.sim.runner:main"
+foreman-llm-check = "foreman.engine.llm_check:main"
 
 [build-system]
 requires = ["hatchling"]

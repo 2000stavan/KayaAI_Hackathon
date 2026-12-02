@@ -28,7 +28,7 @@
 ## P0: Repo scaffold (A · Wed)
 - [x] P0.1 `pyproject.toml` (uv, Python ≥ 3.11) with dependencies: `mcp`, `anthropic`, `python-dateutil`, `jsonschema`; dev: `pytest`
 - [x] P0.2 Package layout per `docs/05-ARCHITECTURE.md` §9: `foreman/{mcp_server, engine, store, world, promises, impact, trust, sim}`
-- [x] P0.3 `.env.example` (`ANTHROPIC_API_KEY`, `FOREMAN_MODEL`, `FOREMAN_PACE_SECONDS`, `FOREMAN_DB`); `.gitignore` covers `.env`, `*.db`, `.venv`
+- [x] P0.3 `.env.example` (`XAI_API_KEY` since D-20, `FOREMAN_MODEL`, `FOREMAN_PACE_SECONDS`, `FOREMAN_DB`); `.gitignore` covers `.env`, `*.db`, `.venv`
 - [x] P0.4 `LICENSE` (MIT)
 - [x] P0.5 `foreman/config.py`: reads env with defaults (no key required for the skeleton)
 - [x] P0.6 Minimal `README.md` stub (full README in P9)
@@ -80,19 +80,19 @@
 **Done when:** a real Ctrl+C mid-send → restart → exactly 1 message; S8 passes.
 
 ## P4: Agent layer (B · Thu–Fri)
-- [ ] P4.1 `engine/llm.py`: Anthropic client wrapper with structured output (tool use or JSON schema), low temperature, prompt caching, and **logging of model, tokens, latency and cost** to the audit log (F-22)
-- [ ] P4.2 `engine/intake.py`: instruction → `goal` (validated; open questions instead of guesses)
-- [ ] P4.3 `engine/planner.py`: goal → steps using **only registered tools**; validated; tier policy applied
-- [ ] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
-- [ ] P4.5 Wait steps: the planner sets only `wait.condition`; timings come from `FOLLOW_UP_POLICY` (P3.13, D-18). Planner validation calls the policy to fill `deadline_sim_date` and `on_timeout`; the planner prompt says timings are not its job
-- [ ] P4.6 `engine/report.py`: facts → report lines (sources and confidence per line)
-- [ ] P4.7 `unsupported` and `missing_input` handling
-- [ ] P4.8 Tests with a **fake LLM** (recorded responses) so tests don't spend credits
+- [x] P4.1 `engine/llm.py`: provider-agnostic model wrapper (xAI Grok by default, D-20) with strict JSON-schema output, and **logging of model, tokens, latency and cost** to the audit log (F-22)
+- [x] P4.2 `engine/intake.py`: instruction → `goal` (validated; open questions instead of guesses)
+- [x] P4.3 `engine/planner.py`: goal → steps using **only registered tools**; validated; tier policy applied
+- [~] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
+- [x] P4.5 Wait steps: the planner sets only `wait.condition`; timings come from `FOLLOW_UP_POLICY` (P3.13, D-18). Planner validation calls the policy to fill `deadline_sim_date` and `on_timeout`; the planner prompt says timings are not its job
+- [x] P4.6 `engine/report.py`: facts → report lines (sources and confidence per line)
+- [x] P4.7 `unsupported` and `missing_input` handling
+- [x] P4.8 Tests with a **fake LLM** (recorded responses) so tests don't spend credits
 
 **Done when:** Job A's goal and plan come from the model, persist, and execute through P3.
 
 ## P5: Promise Ledger and trust layer (B · Thu–Fri)
-- [~] P5.1 `promises/extract.py`: model → `PromiseCandidate[]`
+- [x] P5.1 `promises/extract.py`: model → `PromiseCandidate[]`
 - [x] P5.2 `promises/verify.py`: normalized word-for-word quote check (paraphrase fails)
 - [x] P5.3 `promises/dates.py`: "by Friday", "early next week", "end of month", "in 2 weeks", "Jan 22" → exact or range; unparseable → null and `needs_human`
 - [x] P5.4 Entity link (explicit ID → keyword match → flag)
@@ -151,3 +151,4 @@
 | 2 Dec | P3 built | Durable core: SQLite store with explicit transactions, audit log, mail service keyed by action key, approval gate (T2 always; low-confidence T1 escalated), reversible writes with old values, D-18 follow-up policy (`foreman/policy.py`), retries (D-19), event intake with dedupe, simulated days, `resume()`, and `uv run foreman-run`. Scenarios S1, S1-escalate (new: round 2 then escalate), S6, S7, S8 use **scripted plans** until the P4 planner exists. S1's reply moved to day 2 so it lands before the 3-working-day deadline. Kill tests: hard exit at both crash points (`FOREMAN_CRASH_AT`, test only) and a real external SIGKILL mid-send. 74 tests pass |
 | 2 Dec | P6 built | Impact Graph in `foreman/impact/` (graph from the DB, forward and backward passes, float to target and to forecast, slip min/likely/max, driving chain, ranking, stored results). Written separately from the scratch script and matches all 3 expected examples exactly. `compute_impact` is now a real T0 tool. `milestone_delay_days` means days past the milestone's TARGET; `on_critical_path` means it drives the current forecast. Impact confidence lives in `foreman/trust/confidence.py` (P5.7 started). 85 tests pass |
 | 2 Dec | P5 built (except live model) | Promise Ledger in `foreman/promises/` (date rules, word-for-word quote check, entity linking, parties, supersede, lifecycle open/at_risk/broken/kept) and `foreman/trust/citations.py` (all 9 source types; blocks and flags). Matches all 10 planted promises and their statuses at sim start; the planted paraphrase is rejected; the no-date promise scores 0.32 and needs a person. Wired into the engine: new inbound emails are scanned, promises are re-evaluated daily, `list_promises` is a T0 tool, and D-18's promise rules work (open promise moves the wait deadline; a promise that breaks after the wait started times it out). **P5.1 left:** the model-backed extractor; until P4, `RecordedExtractor` replays `data/project_alpha/recorded/promise_extractions.json`, a HAND-WRITTEN stand-in for model output (labelled as such). Scenarios opt in with `"promise_extractor": "recorded"`. 121 tests pass |
+| 2 Dec | P4 built (not yet run live) | **D-20: provider is xAI Grok** (`grok-4.7`, reasoning effort low) via the `openai` SDK's Responses API with strict JSON schemas; prices from docs.grok.com logged per call. `engine/llm.py` (call, validate, retry once, log tokens, latency and cost; never logs the key), `engine/context.py` (project snapshot of real IDs), `engine/agent.py` (intake, planner, replanner; every model step is checked: registered tools only, earlier dependencies only, every ID must exist; one retry with the errors, then refuse), `engine/report.py` (facts with sources and confidence; the model may only reword facts by ID; citation check last), `promises/extract.py` ModelExtractor (P5.1 done). `apply_plan_diff` in the engine. `uv run foreman-llm-check` does one live call. **Left:** a live run with a real key; P4.4 automatic replan triggers on events are wired in P7. 141 tests pass (all with a fake model) |

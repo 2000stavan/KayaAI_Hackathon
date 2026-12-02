@@ -8,7 +8,7 @@
 
 ```bash
 uv sync
-cp .env.example .env   # add your Anthropic API key (not needed for the skeleton)
+cp .env.example .env   # add your xAI API key (XAI_API_KEY); only the model-backed steps need it
 uv run pytest
 uv run foreman-mcp     # starts the MCP server on stdio
 ```

@@ -23,6 +23,7 @@
 | D-17 | 2 Dec | **One tool list** (06 §15) is the source of truth; 05 §5 tier policy matches it. `lead_time_specialist` is T0 | 05 and 06 listed different tool names | Two lists |
 | D-18 | 2 Dec | **Follow-up and escalation timing is code policy** (`FOLLOW_UP_POLICY`, 05 §5a). The model chooses *what* to wait for (wait condition); the code sets the deadline and `on_timeout`, overwriting any model values. Default: wait 3 working days → chase round 2 → wait 3 more → escalate to a person; max 2 chases per vendor per item | Same job must chase on the same days every run (S1 testable); the model must not decide how often external emails go out; FR-05 and TASKS disagreed on when to escalate | Model writes `on_timeout` in the plan |
 | D-19 | 2 Dec | **Tool retries: 3 attempts per sim day** (waits 1 s, 2 s), then the step is `blocked` and retried once on the next working day; still failing → needs a person. Constants in `foreman/policy.py` | FR-35 ("max 3") and F-19 ("1, 2, 4 s, up to 3") disagreed on whether 3 meant attempts or retries; S6 expects "fails 3 times → blocked → next day succeeds" | 1 attempt + 3 retries per day |
+| D-20 | 2 Dec | **Model provider is xAI Grok** (team's choice), default model **`grok-4.7`** with reasoning effort `low`, called through the `openai` SDK's Responses API at `https://api.x.ai/v1` with strict JSON-schema output. The provider is a setting (`FOREMAN_PROVIDER`), so another OpenAI-compatible provider is a config change. Prices used for cost logging come from docs.grok.com/docs/models (read 2 Dec 2026): grok-4.7 $2.00 in / $0.50 cached / $6.00 out per 1M tokens under 200k prompt tokens; grok-4.3 $1.25 / $0.20 / $2.50. Supersedes the Claude assumption in D-05 and resolves Q-06 | Team decision; grok-4.7 is xAI's recommended model and supports structured outputs | Anthropic Claude (D-05 as written) |
 
 *Add new decisions here with the date. Never silently change a frozen decision.*
 
@@ -35,7 +36,7 @@
 | Q-03 | **Role assignment:** who is A / B / C | All | ☐ |
 | Q-04 | **Stack:** Python (recommended) vs TypeScript | All | ☐ |
 | Q-05 | **Name:** keep "Foreman"? | All | ☐ |
-| Q-06 | **Model:** Claude Sonnet 5.5 (recommended for cost and speed) vs Opus 5.5 | B | ☐ |
+| Q-06 | **Model:** resolved by D-20: xAI `grok-4.7` (reasoning effort low) | B | ☑ |
 | Q-07 | **Submission form fields** (links, deck format, video host: YouTube unlisted? Drive?) | C | ☐ |
 | Q-08 | Mentor office-hours slot booked? Questions: is "missed vendor promises" a real pain? what builds trust to let an agent chase vendors? | C | ☐ |
 | Q-09 | Who writes the 5 unseen jobs (outside the team)? Needed by Thu evening | C | ☐ |

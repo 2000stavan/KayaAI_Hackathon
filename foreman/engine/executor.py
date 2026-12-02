@@ -171,6 +171,43 @@ class Engine:
         )
         return step_id
 
+    def apply_plan_diff(self, job_id: str, *, cancel: list[dict[str, Any]], add: list[dict[str, Any]], reason: str,
+                        trigger: dict[str, Any]) -> dict[str, Any]:
+        """Apply a checked plan change (FR-06). Finished steps are never touched."""
+        job = self._job_row(job_id)
+        if job["status"] not in ("active", "needs_human"):
+            raise EngineError(f"Job {job_id} is {job['status']}; its plan can't change")
+        job_n = int(job_id.split("-")[1])
+        version = job["plan_version"] + 1
+        with tx(self.conn):
+            cancelled = []
+            for c in cancel:
+                sid = f"STEP-{job_n:04d}-{int(c['seq']):02d}"
+                status = self._step_status(sid)
+                if status in TERMINAL:
+                    raise EngineError(f"{sid} is already {status} and can't be cancelled")
+                self._set_status(sid, "cancelled")
+                self.conn.execute("UPDATE approvals SET status='rejected', decision_json=? WHERE step_id=? AND status='pending'",
+                                  (json.dumps({"by": "system", "note": "plan changed", "edited_draft": None,
+                                               "decided_sim_date": self.today}), sid))
+                self.conn.execute("UPDATE actions SET status='rejected' WHERE step_id=? AND status='awaiting_approval'", (sid,))
+                cancelled.append({"step_id": sid, "reason": c.get("reason", "")})
+            max_seq = self.conn.execute("SELECT MAX(seq) FROM steps WHERE job_id=?", (job_id,)).fetchone()[0]
+            added = [self._insert_step(job_id, job_n, max_seq + i, spec, plan_version=version)
+                     for i, spec in enumerate(add, start=1)]
+            if self._job_row(job_id)["status"] == "needs_human" and added:
+                self.conn.execute("UPDATE jobs SET status='active' WHERE job_id=?", (job_id,))
+            self.conn.execute("UPDATE jobs SET plan_version=? WHERE job_id=?", (version, job_id))
+            diff = {"plan_version_from": version - 1, "plan_version_to": version,
+                    "trigger": {"event_id": trigger.get("event_id"), "summary": trigger.get("summary", "")},
+                    "add": [{"step_id": a} for a in added], "cancel": cancelled, "modify": [], "reason": reason}
+            self.conn.execute("INSERT INTO plan_revisions VALUES (?,?,?,?)", (job_id, version, json.dumps(diff), self.today))
+            audit.write(self.conn, "plan_revised",
+                        f"Plan changed ({trigger.get('summary', '')}): {len(cancelled)} step(s) cancelled, "
+                        f"{len(added)} added. Why: {reason}", job_id=job_id, data=diff)
+        self.run_until_idle()
+        return diff
+
     def cancel_job(self, job_id: str) -> None:
         self._job_row(job_id)
         with tx(self.conn):
