@@ -92,3 +92,19 @@ for each submittal with a linked PO: `SUB review (review_days)` → `FAB-<po> (l
 ## 7. How we describe it in the README
 
 > *Project Alpha is a fully synthetic dataset created by the team for this hackathon. Vendors, people, model numbers, prices and emails are fictional. Specification section references come from the public UFGS library (wbdg.org); typical lead-time ranges come from cited public articles (see `data/project_alpha/docs/sources.md`). No confidential or client data is used.*
+
+## 8. As built (P2, 2 Dec)
+
+What the dataset actually contains, where it differs from the plan above:
+
+| Item | Plan | Built |
+|---|---|---|
+| Spec index | 6–8 rows | **13 rows**, all section numbers and titles **verified on wbdg.org** (UFGS list updated 19 Nov 2026). The requirement column is renamed `project_requirements_synthetic` and labelled synthetic |
+| Mailbox | ~10 threads, ~20 messages | 10 threads, **16 messages**, with **10 planted promises** (5 broken or superseded by sim start, 1 with no date), 1 acceptable extra and 4 must-not-extract negatives in `expected/promises.json` |
+| POs | as planned | Added `fab_after_approval_wd` (fabrication time after drawings are approved), needed when the submittal isn't approved yet |
+| Milestones | no targets | `MS-ENERGIZE` target **2027-04-29** (3 days float), `MS-HALL1-RFS` target **2027-06-23** (2 days float) in `project.json` |
+| Scheduling rules | described loosely in §4 | Written precisely in `project.json` (`scheduling_conventions`, `supply_chain_rules`) so P6 can reproduce the expected answers exactly |
+| Lead-time sources | public articles | **None found yet**; quoted lead times are synthetic and say so (`docs/sources.md`). F-20 needs a cited typical range or a synthetic label |
+| Extra doc | n/a | `docs/Q-4471.txt`, the fictional switchgear quote (32 weeks ARO, 8 weeks after approved drawings) |
+
+**Baseline (from `expected/impact_examples.json`):** dried in 2027-01-22, energized 2027-04-26, data hall ready 2027-06-21. Late by more than 7 working days: SUB-26-05, SUB-26-07, SUB-26-09, SUB-23-02, SUB-28-01. The three worked examples are switchgear slip 3/5/7 days (energization delay 0/2/4), chiller slip 10 days (Job C: ready-for-service +1 day past target) and lighting slip 10 days (no impact, 83 days float).

@@ -1,0 +1,35 @@
+{
+  "_notice": "SYNTHETIC DATA. Fictional project, vendors, people, prices, model numbers and emails, created by the team for the Kaya AI Hackathon. Spec section numbers are real UFGS references (see docs/sources.md).",
+  "project_id": "ALPHA",
+  "name": "Project Alpha",
+  "description": "12 MW data center: shell and core plus fit-out of data hall 1 (fictional, 'Site A').",
+  "data_date": "2027-01-11",
+  "calendar": {
+    "working_days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "holidays": [],
+    "note": "Holidays are ignored on purpose (documented simplification)."
+  },
+  "approver_contact_id": "CON-01",
+  "internal_domain": "alpha-gc.example.com",
+  "milestones": [
+    { "activity_id": "MS-DRYIN", "name": "Building dried in", "target_date": null },
+    { "activity_id": "MS-ENERGIZE", "name": "Permanent power energized", "target_date": "2027-04-29" },
+    { "activity_id": "MS-HALL1-RFS", "name": "Data hall 1 ready for service", "target_date": "2027-06-23" }
+  ],
+  "scheduling_conventions": {
+    "working_day_index": "Working day 0 is the data date (2027-01-11). Index n is the nth working day after it.",
+    "end_index": "A node with early start ES and duration d has early finish EF = ES + d. EF = k means finished at the end of working day k-1. A milestone has d = 0, so EF = ES.",
+    "finish_date": "finish date of a node = date of working day (EF - 1)",
+    "milestone_target_index": "target index = working-day index of target_date + 1; delay vs target = max(0, EF - target index)",
+    "links": "finish-to-start only, lag in working days (all lags 0 in this dataset)",
+    "remaining_durations": "activities.csv durations are REMAINING working days from the data date; complete activities have 0"
+  },
+  "supply_chain_rules": {
+    "applies_to": "every submittal in submittals.csv, linked to its install activity",
+    "approved_with_po": "DEL-<po> node: duration 1, start no earlier than the PO's promised_delivery_sim_date; DEL -> install activity",
+    "approved_without_po": "no supply-chain nodes",
+    "not_approved_with_po": "<submittal> review node (duration review_days) -> FAB-<po> (duration fab_after_approval_wd) -> DEL-<po> (duration 1) -> install activity",
+    "not_approved_without_po": "<submittal> review node (duration review_days) -> install activity",
+    "review_node_start": "not_submitted: start no earlier than max(data date, required_by_sim_date) + any slip; under_review: start at the data date with duration = max(0, review_days - working days elapsed since submitted_sim_date)"
+  }
+}

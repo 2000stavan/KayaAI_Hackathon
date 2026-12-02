@@ -48,16 +48,16 @@
 **Done when:** an MCP client lists 12 tools and each returns schema-valid JSON.
 
 ## P2: Project Alpha dataset and loader (C + A · Wed, freeze tonight)
-- [ ] P2.1 `data/project_alpha/project.json` (sim start Mon 2027-01-11, milestones, PM contact)
-- [ ] P2.2 `activities.csv` (25) and `activity_links.csv` (~30): backbone from `docs/07-MOCK-DATA.md` §4
-- [ ] P2.3 `vendors.csv` (8, all "(fictional)") and `contacts.csv` (~14, `@example.com`, one out-of-office with delegate)
-- [ ] P2.4 `spec_index.csv` (6–8): **section numbers verified on wbdg.org**, or labelled synthetic
-- [ ] P2.5 `submittals.csv` (15; ~5 more than a week late; `SUB-26-05` critical; one late with plenty of float)
-- [ ] P2.6 `pos.csv` (6) and `po_lines.csv` (~15; fictional patterned model numbers); chiller PO for Job C; quote with 32-week lead time
-- [ ] P2.7 `mailbox_seed.jsonl` (~10 threads, messy on purpose) and `expected/promises.json`
-- [ ] P2.8 `expected/impact_examples.json`: 3 hand-computed CPM answers
-- [ ] P2.9 `docs/sources.md`: every external URL and its use
-- [ ] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly). **Every file read uses `encoding="utf-8"`** (plus `newline=""` for CSV): Windows defaults to cp1252 and breaks on `§` and `–`
+- [x] P2.1 `data/project_alpha/project.json` (sim start Mon 2027-01-11, milestones, PM contact)
+- [x] P2.2 `activities.csv` (25) and `activity_links.csv` (~30): backbone from `docs/07-MOCK-DATA.md` §4
+- [x] P2.3 `vendors.csv` (8, all "(fictional)") and `contacts.csv` (~14, `@example.com`, one out-of-office with delegate)
+- [x] P2.4 `spec_index.csv` (6–8): **section numbers verified on wbdg.org**, or labelled synthetic
+- [x] P2.5 `submittals.csv` (15; ~5 more than a week late; `SUB-26-05` critical; one late with plenty of float)
+- [x] P2.6 `pos.csv` (6) and `po_lines.csv` (~15; fictional patterned model numbers); chiller PO for Job C; quote with 32-week lead time
+- [x] P2.7 `mailbox_seed.jsonl` (~10 threads, messy on purpose) and `expected/promises.json`
+- [x] P2.8 `expected/impact_examples.json`: 3 hand-computed CPM answers
+- [x] P2.9 `docs/sources.md`: every external URL and its use
+- [x] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly). **Every file read uses `encoding="utf-8"`** (plus `newline=""` for CSV): Windows defaults to cp1252 and breaks on `§` and `–`
 - [ ] P2.11 Freeze: tag `data-v1`
 
 **Done when:** loader passes with 0 broken references; tag pushed.
@@ -147,3 +147,4 @@
 | 2 Dec | P3.4 started | Tier policy (`effective_tier`) is in `foreman/tools.py` with tests; the approval gate itself is still P3.7 |
 | 2 Dec | Review fixes | Teammate's P1 review: `ToolError` for caller errors, unknown job IDs are errors (no invented jobs), UTF-8 reads, Windows setup in README. 34 tests pass |
 | 2 Dec | D-18 | Follow-up and escalation timing moved to code policy; added P3.13, updated P4.5 and docs 03, 04, 05 §5a, 06, 10 |
+| 2 Dec | P2 built | Project Alpha dataset (25 activities, 15 submittals, 6 POs, 16 emails, 13 UFGS refs verified on wbdg.org) plus `expected/` answers checked by a separate script; `uv run foreman-load` validates every cross-reference and loads SQLite. 51 tests pass. **Left:** P2.11 tag `data-v1` on commit; details in `docs/07-MOCK-DATA.md` §8 |

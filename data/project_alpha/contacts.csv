@@ -1,0 +1,15 @@
+contact_id,vendor_id,name,role,email,delegate_id,out_of_office_until
+CON-01,INTERNAL,Sam Rivera (fictional),Project Manager (approver),sam.rivera@alpha-gc.example.com,,
+CON-02,INTERNAL,Jordan Lee (fictional),Project Engineer,jordan.lee@alpha-gc.example.com,,
+CON-03,INTERNAL,Casey Morgan (fictional),Site Superintendent,casey.morgan@alpha-gc.example.com,,
+CON-04,INTERNAL,Riley Chen (fictional),MEP Coordinator,riley.chen@alpha-gc.example.com,,
+CON-05,VEN-01,Taylor Brooks (fictional),Project Manager,taylor.brooks@ardent.example.com,,
+CON-06,VEN-02,Morgan Achebe (fictional),Submittals Coordinator,morgan.achebe@bluefin.example.com,,
+CON-07,VEN-03,Avery Kim (fictional),Account Manager,avery.kim@corvid.example.com,,
+CON-08,VEN-04,Quinn Foster (fictional),Inside Sales,quinn.foster@driftwood.example.com,,
+CON-09,VEN-05,Drew Santos (fictional),Project Manager,drew.santos@halcyon.example.com,CON-10,2027-01-22
+CON-10,VEN-05,Jamie Ortiz (fictional),Project Coordinator,jamie.ortiz@halcyon.example.com,,
+CON-11,VEN-06,Reese Novak (fictional),Project Manager,reese.novak@ironbark.example.com,,
+CON-12,VEN-07,Dana Whitfield (fictional),Project Manager,dana.whitfield@kestrel.example.com,CON-13,
+CON-13,VEN-07,Skyler Grant (fictional),Applications Engineer,skyler.grant@kestrel.example.com,,
+CON-14,VEN-08,Emerson Hale (fictional),Project Manager,emerson.hale@juniper.example.com,,

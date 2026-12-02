@@ -1,0 +1,9 @@
+vendor_id,name,trade,city,contact_ids,notes
+VEN-01,Ardent Transformer Works (fictional),electrical equipment,Fictional City A,CON-05,Pad-mounted transformers (PO-119)
+VEN-02,Bluefin Power Systems (fictional),electrical equipment,Fictional City B,CON-06,Standby generator (PO-120)
+VEN-03,Corvid UPS Solutions (fictional),electrical equipment,Fictional City C,CON-07,UPS modules (PO-121)
+VEN-04,Driftwood Lighting Supply (fictional),lighting,Fictional City D,CON-08,Interior lighting fixtures (supplied through the electrical subcontractor)
+VEN-05,Halcyon Cooling (fictional),mechanical equipment,Fictional City E,CON-09;CON-10,Chillers (PO-122) and computer room air conditioning units (PO-123)
+VEN-06,Ironbark Electrical (fictional),electrical subcontractor,Fictional City F,CON-11,"Grounding, cable tray, fire alarm, power system study"
+VEN-07,Kestrel Switchgear (fictional),electrical equipment,Fictional City G,CON-12;CON-13,480 V switchgear (PO-118) and busway
+VEN-08,Juniper Mechanical (fictional),mechanical subcontractor,Fictional City H,CON-14,"Hydronic pumps, insulation, chilled water piping"

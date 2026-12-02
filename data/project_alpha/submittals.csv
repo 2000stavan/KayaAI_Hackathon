@@ -1,0 +1,16 @@
+submittal_id,spec_ref,description,vendor_id,required_by_sim_date,submitted_sim_date,status,review_days,linked_po_id,linked_activity_id
+SUB-26-05,UFGS 26 23 00,480 V switchgear shop drawings,VEN-07,2026-12-28,,not_submitted,10,PO-118,A-2140
+SUB-26-06,UFGS 26 12 19,Pad-mounted transformer product data and drawings,VEN-01,2026-10-19,2026-10-16,approved,10,PO-119,A-2160
+SUB-26-07,UFGS 26 32 15,Standby generator submittal package,VEN-02,2026-12-21,,not_submitted,10,PO-120,A-2500
+SUB-26-08,UFGS 26 33 53,UPS module product data and drawings,VEN-03,2026-11-02,2026-10-30,approved,10,PO-121,A-4100
+SUB-26-09,UFGS 26 51 00,Interior lighting fixture cut sheets,VEN-04,2026-12-14,,not_submitted,10,,A-5100
+SUB-26-10,UFGS 26 20 00,Grounding and bonding product data,VEN-06,2027-01-08,2027-01-05,under_review,10,,A-2000
+SUB-26-11,UFGS 26 20 00,Cable tray product data,VEN-06,2026-11-16,2026-11-13,approved,10,,A-2000
+SUB-26-12,UFGS 26 20 00,Busway shop drawings,VEN-07,2027-02-15,,not_submitted,10,,A-4000
+SUB-26-14,UFGS 26 05 73,Power system study (short-circuit and arc-flash),VEN-06,2026-12-21,2026-12-21,under_review,15,,A-2300
+SUB-23-01,UFGS 23 64 10,Air-cooled chiller product data and drawings,VEN-05,2026-10-26,2026-10-23,approved,10,PO-122,A-3100
+SUB-23-02,UFGS 23 81 23,Computer room air conditioning unit submittal,VEN-05,2026-12-30,,not_submitted,10,PO-123,A-4150
+SUB-23-03,UFGS 23 21 23,Hydronic pump product data,VEN-08,2027-01-06,,not_submitted,10,,A-3200
+SUB-23-04,UFGS 23 07 00,Chilled water pipe insulation product data,VEN-08,2027-02-01,,not_submitted,10,,A-3200
+SUB-23-05,UFGS 23 64 26,Chilled water piping and valve product data,VEN-08,2026-11-23,2026-11-20,approved,10,,A-3200
+SUB-28-01,UFGS 28 31 70,Fire alarm system shop drawings and product data,VEN-06,2026-12-24,,not_submitted,10,,A-5000

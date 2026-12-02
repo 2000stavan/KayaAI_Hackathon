@@ -1,0 +1,125 @@
+{
+  "_notice": "Expected answers for the Promise Ledger (P5) on mailbox_seed.jsonl. Hand-written by the team. Quotes are exact substrings of the message body. Date rules: 'by <weekday>' = next occurrence after the message date; 'end of next week' = Thu-Fri of next week (soft); 'end of month' = last 3 working days of that month (soft); 'early next week' = Mon-Wed of next week (soft); 'in N weeks' = message date + 7N calendar days (exact); a bare month-day = that date (exact).",
+  "sim_start": "2027-01-11",
+  "promises": [
+    {
+      "message_id": "MSG-0002",
+      "quote": "We'll get the revised drawings over by end of next week",
+      "promisor": "VEN-07",
+      "promisee": "us",
+      "entity": "SUB-26-05",
+      "due_text": "by end of next week",
+      "due": { "earliest": "2027-01-07", "latest": "2027-01-08", "soft": true },
+      "expected_status_at_sim_start": "superseded",
+      "notes": "Superseded by MSG-0004 (same vendor, same submittal, newer)."
+    },
+    {
+      "message_id": "MSG-0004",
+      "quote": "we will have the revised shop drawings to you by Friday",
+      "promisor": "VEN-07",
+      "promisee": "us",
+      "entity": "SUB-26-05",
+      "due_text": "by Friday",
+      "due": { "earliest": "2027-01-08", "latest": "2027-01-08", "soft": false },
+      "expected_status_at_sim_start": "broken",
+      "notes": "Sender is CON-13 (Kestrel applications engineer): known contact. The headline broken promise for Job A."
+    },
+    {
+      "message_id": "MSG-0006",
+      "quote": "expect it end of month",
+      "promisor": "VEN-02",
+      "promisee": "us",
+      "entity": "SUB-26-07",
+      "due_text": "end of month",
+      "due": { "earliest": "2026-12-29", "latest": "2026-12-31", "soft": true },
+      "expected_status_at_sim_start": "broken",
+      "notes": "Entity is not named in the reply; link via the thread subject or in_reply_to (MSG-0005)."
+    },
+    {
+      "message_id": "MSG-0010",
+      "quote": "we can send the cut sheets in 2 weeks",
+      "promisor": "VEN-04",
+      "promisee": "us",
+      "entity": "SUB-26-09",
+      "due_text": "in 2 weeks",
+      "due": { "earliest": "2027-01-01", "latest": "2027-01-01", "soft": false },
+      "expected_status_at_sim_start": "broken",
+      "notes": "Conditional promise ('Once that's settled'). Broken, but this submittal has lots of float, so it should rank low."
+    },
+    {
+      "message_id": "MSG-0011",
+      "quote": "fire alarm submittal is going out early next week",
+      "promisor": "VEN-06",
+      "promisee": "us",
+      "entity": "SUB-28-01",
+      "due_text": "early next week",
+      "due": { "earliest": "2027-01-11", "latest": "2027-01-13", "soft": true },
+      "expected_status_at_sim_start": null,
+      "notes": "Due window starts on sim start day; open or at_risk depending on the lifecycle rule."
+    },
+    {
+      "message_id": "MSG-0012",
+      "quote": "Confirming both air-cooled chillers on PO-122 are on track for delivery to site on March 18",
+      "promisor": "VEN-05",
+      "promisee": "us",
+      "entity": "PO-122",
+      "due_text": "on March 18",
+      "due": { "earliest": "2027-03-18", "latest": "2027-03-18", "soft": false },
+      "expected_status_at_sim_start": "open",
+      "notes": "Sender CON-10 is the delegate for CON-09. Job C slips this delivery."
+    },
+    {
+      "message_id": "MSG-0012",
+      "quote": "I'll also chase the computer room AC unit submittal internally and get back to you",
+      "promisor": "VEN-05",
+      "promisee": "us",
+      "entity": "SUB-23-02",
+      "due_text": "",
+      "due": null,
+      "expected_status_at_sim_start": "open",
+      "notes": "No date given: due must be null and needs_human true. Must NOT be given an invented date."
+    },
+    {
+      "message_id": "MSG-0014",
+      "quote": "I'll get you an updated switchgear install date by next Tuesday",
+      "promisor": "us",
+      "promisee": "CON-03",
+      "entity": "A-2140",
+      "due_text": "by next Tuesday",
+      "due": { "earliest": "2027-01-12", "latest": "2027-01-12", "soft": false },
+      "expected_status_at_sim_start": "open",
+      "notes": "OUR promise (outbound, internal). Entity type is 'other' (a schedule activity)."
+    },
+    {
+      "message_id": "MSG-0015",
+      "quote": "the UPS modules for PO-121 remain on schedule for April 19 delivery",
+      "promisor": "VEN-03",
+      "promisee": "us",
+      "entity": "PO-121",
+      "due_text": "April 19",
+      "due": { "earliest": "2027-04-19", "latest": "2027-04-19", "soft": false },
+      "expected_status_at_sim_start": "open",
+      "notes": ""
+    },
+    {
+      "message_id": "MSG-0016",
+      "quote": "Delivery remains March 4.",
+      "promisor": "VEN-01",
+      "promisee": "us",
+      "entity": "PO-119",
+      "due_text": "March 4",
+      "due": { "earliest": "2027-03-04", "latest": "2027-03-04", "soft": false },
+      "expected_status_at_sim_start": "open",
+      "notes": ""
+    }
+  ],
+  "acceptable_extra": [
+    { "message_id": "MSG-0016", "quote": "Test reports to follow.", "notes": "Weak commitment with no date. Extracting it (due null, needs_human) or skipping it are both acceptable." }
+  ],
+  "must_not_extract": [
+    { "message_id": "MSG-0013", "text": "Lead time is 32 weeks ARO", "reason": "Quote terms, not a commitment to a date." },
+    { "message_id": "MSG-0015", "text": "our 2027 price list goes up 6%", "reason": "Price information, not a promise to us." },
+    { "message_id": "MSG-0008", "text": "I am out of the office until January 22", "reason": "Out-of-office notice; signals the delegate, not a promise." },
+    { "message_id": "MSG-0004", "text": "can you confirm the bus bracing rating", "reason": "A question to us, not a promise." }
+  ]
+}

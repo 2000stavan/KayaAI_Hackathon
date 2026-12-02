@@ -1,0 +1,17 @@
+SYNTHETIC DOCUMENT: fictional vendor quote created for the Kaya AI Hackathon.
+
+Kestrel Switchgear (fictional)
+Quote Q-4471                                   Date: 2026-06-10
+Project: Project Alpha, 480 V switchgear lineup
+To: Project Alpha general contractor (fictional)
+
+Line  Item                                                   Qty  Model no.         Price (USD)
+1     480 V switchgear main section, 4000 A main breaker     1    KSG-480-4000-M      640,000
+2     480 V switchgear distribution sections                 4    KSG-480-DS-F        1,120,000
+3     Startup and field testing                              1    KSG-SVC-ST          80,000
+                                                                  Total              1,840,000
+
+Lead time: 32 weeks after receipt of order (ARO).
+Shipment: approximately 8 weeks after approved shop drawings.
+Short-circuit bracing: to be confirmed by the final power system study.
+Validity: 30 days.

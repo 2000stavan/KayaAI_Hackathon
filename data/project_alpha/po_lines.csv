@@ -1,0 +1,16 @@
+po_id,line,item,qty,unit,model_no
+PO-118,1,480 V switchgear main section with 4000 A main breaker,1,ea,KSG-480-4000-M
+PO-118,2,480 V switchgear distribution sections,4,ea,KSG-480-DS-F
+PO-118,3,Startup and field testing,1,lot,KSG-SVC-ST
+PO-119,1,"2500 kVA pad-mounted transformer, 13.2 kV to 480Y/277 V",2,ea,ATW-PM-2500-F
+PO-119,2,Transformer delivery and rigging,1,lot,ATW-SVC-RIG
+PO-120,1,2000 kW standby diesel generator set,1,ea,BPS-DG-2000-F
+PO-120,2,Sub-base fuel tank (24 h),1,ea,BPS-TNK-24H
+PO-120,3,Load bank test,1,lot,BPS-SVC-LB
+PO-121,1,Modular UPS frame,2,ea,CUS-MOD-600-F
+PO-121,2,UPS power modules,12,ea,CUS-PM-100
+PO-121,3,Battery cabinets,4,ea,CUS-BAT-CAB
+PO-122,1,Air-cooled chiller,2,ea,HCL-AC-500-F
+PO-122,2,Chiller startup and training,1,lot,HCL-SVC-ST
+PO-123,1,Chilled-water computer room air conditioning unit,8,ea,HCL-CR-120-F
+PO-123,2,Factory witness test,1,lot,HCL-SVC-FWT

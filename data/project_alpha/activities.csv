@@ -1,0 +1,26 @@
+activity_id,name,trade,duration_wd,status,is_milestone
+A-1000,Mobilize,general,0,complete,false
+A-1100,Foundations,concrete,0,complete,false
+A-1200,Steel erection,steel,0,complete,false
+A-1300,Roof and envelope,envelope,10,in_progress,false
+MS-DRYIN,Building dried in,milestone,0,not_started,true
+A-2000,Electrical rough-in,electrical,25,not_started,false
+A-2140,Install 480 V switchgear,electrical,10,not_started,false
+A-2160,Install pad-mounted transformers,electrical,5,not_started,false
+A-2200,Utility connection,electrical,5,not_started,false
+A-2300,Energize and test,electrical,5,not_started,false
+MS-ENERGIZE,Permanent power energized,milestone,0,not_started,true
+A-2500,Install standby generator,electrical,8,not_started,false
+A-3000,Mechanical rough-in,mechanical,30,not_started,false
+A-3100,Set air-cooled chillers on roof,mechanical,5,not_started,false
+A-3200,Chilled water piping connections,mechanical,10,not_started,false
+A-3300,Mechanical start-up,mechanical,5,not_started,false
+A-4000,Data hall 1 fit-out,general,20,not_started,false
+A-4100,Install UPS modules,electrical,10,not_started,false
+A-4150,Install computer room air conditioning units,mechanical,8,not_started,false
+A-4200,Integrated systems test,commissioning,10,not_started,false
+MS-HALL1-RFS,Data hall 1 ready for service,milestone,0,not_started,true
+A-5000,Fire alarm installation,fire_alarm,15,not_started,false
+A-5100,Lighting installation,electrical,15,not_started,false
+A-5200,Site paving and landscaping,sitework,10,not_started,false
+A-5300,Utility service coordination,electrical,40,in_progress,false

@@ -1,0 +1,74 @@
+{
+  "_notice": "Expected answers for the Impact Graph (P6). Computed by the team with a separate check script (not the engine) that applies the rules in project.json to these CSVs. Indices are working days from the data date 2027-01-11; EF = k means finished at the end of working day k-1. Milestone target index = index of target_date + 1.",
+  "baseline": {
+    "MS-DRYIN": { "ef": 10, "finish_date": "2027-01-22" },
+    "MS-ENERGIZE": { "ef": 76, "finish_date": "2027-04-26", "target_date": "2027-04-29", "target_index": 79, "float_to_target": 3 },
+    "MS-HALL1-RFS": { "ef": 116, "finish_date": "2027-06-21", "target_date": "2027-06-23", "target_index": 118, "float_to_target": 2 },
+    "late_submittals_over_7_working_days": ["SUB-26-05", "SUB-26-07", "SUB-26-09", "SUB-23-02", "SUB-28-01"]
+  },
+  "examples": [
+    {
+      "id": "EX-1",
+      "description": "Switchgear drawings (SUB-26-05) slip by 3/5/7 working days, e.g. from the broken 'by Friday' promise plus a soft new date.",
+      "slip": { "node": "SUB-26-05", "min": 3, "likely": 5, "max": 7 },
+      "results": [
+        {
+          "milestone": "MS-ENERGIZE",
+          "ef_after": { "min": 79, "likely": 81, "max": 83 },
+          "milestone_delay_days": { "min": 0, "likely": 2, "max": 4 },
+          "float_before_days": 3,
+          "on_critical_path": true,
+          "chain": ["SUB-26-05", "FAB-PO-118", "DEL-PO-118", "A-2140", "A-2160", "A-2200", "A-2300", "MS-ENERGIZE"]
+        },
+        {
+          "milestone": "MS-HALL1-RFS",
+          "ef_after": { "min": 119, "likely": 121, "max": 123 },
+          "milestone_delay_days": { "min": 1, "likely": 3, "max": 5 },
+          "float_before_days": 2,
+          "on_critical_path": true,
+          "chain": ["SUB-26-05", "FAB-PO-118", "DEL-PO-118", "A-2140", "A-2160", "A-2200", "A-2300", "MS-ENERGIZE", "A-4000", "A-4100", "A-4200", "MS-HALL1-RFS"]
+        }
+      ]
+    },
+    {
+      "id": "EX-2",
+      "description": "Job C: chiller delivery (PO-122, promised 2027-03-18) slips two weeks = 10 working days.",
+      "slip": { "node": "DEL-PO-122", "po_id": "PO-122", "min": 10, "likely": 10, "max": 10 },
+      "results": [
+        {
+          "milestone": "MS-HALL1-RFS",
+          "ef_after": { "min": 119, "likely": 119, "max": 119 },
+          "milestone_delay_days": { "min": 1, "likely": 1, "max": 1 },
+          "float_before_days": 9,
+          "on_critical_path": false,
+          "becomes_critical": true,
+          "chain": ["DEL-PO-122", "A-3100", "A-3200", "A-3300", "A-4000", "A-4100", "A-4200", "MS-HALL1-RFS"]
+        },
+        {
+          "milestone": "MS-ENERGIZE",
+          "ef_after": { "min": 76, "likely": 76, "max": 76 },
+          "milestone_delay_days": { "min": 0, "likely": 0, "max": 0 },
+          "float_before_days": null,
+          "on_critical_path": false,
+          "chain": null,
+          "notes": "The chiller path does not lead to MS-ENERGIZE, so there is no float or chain to it."
+        }
+      ]
+    },
+    {
+      "id": "EX-3",
+      "description": "Lighting cut sheets (SUB-26-09) slip 10 working days: late, but lots of float, so it must rank below the switchgear.",
+      "slip": { "node": "SUB-26-09", "min": 10, "likely": 10, "max": 10 },
+      "results": [
+        {
+          "milestone": "MS-HALL1-RFS",
+          "ef_after": { "min": 116, "likely": 116, "max": 116 },
+          "milestone_delay_days": { "min": 0, "likely": 0, "max": 0 },
+          "float_before_days": 83,
+          "on_critical_path": false,
+          "chain": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+po_id,vendor_id,description,amount,currency,lead_time_weeks_quoted,fab_after_approval_wd,order_sim_date,promised_delivery_sim_date,linked_submittal_id,linked_activity_id
+PO-118,VEN-07,480 V switchgear lineup,1840000,USD,32,40,2026-06-15,,SUB-26-05,A-2140
+PO-119,VEN-01,Pad-mounted transformers (2),612000,USD,26,,2026-07-06,2027-03-04,SUB-26-06,A-2160
+PO-120,VEN-02,2000 kW standby generator,1185000,USD,40,30,2026-06-29,,SUB-26-07,A-2500
+PO-121,VEN-03,Modular UPS system,948000,USD,22,,2026-08-03,2027-04-19,SUB-26-08,A-4100
+PO-122,VEN-05,Air-cooled chillers (2),1360000,USD,30,,2026-07-13,2027-03-18,SUB-23-01,A-3100
+PO-123,VEN-05,Computer room air conditioning units (8),704000,USD,18,35,2026-09-14,,SUB-23-02,A-4150
