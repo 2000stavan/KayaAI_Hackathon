@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foreman.local/schemas/foreman.schema.json",
+  "title": "Foreman shared data formats",
+  "description": "Code version of docs/06-DATA-MODEL.md. Each format is a $def; validate with foreman.schemas.validate(name, obj).",
+  "$defs": {
+    "SimDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "Timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "Tier": { "enum": ["T0", "T1", "T2"] },
+    "Money": {
+      "type": "object", "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": { "amount": { "type": "integer" }, "currency": { "type": "string", "minLength": 3, "maxLength": 3 } }
+    },
+
+    "Source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "ref"],
+      "properties": {
+        "type": { "enum": ["email", "file_row", "activity", "submittal", "po", "promise", "spec", "vendor", "computation"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "locator": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "quote": { "type": ["string", "null"] },
+            "row_id": { "type": ["string", "null"] },
+            "field": { "type": ["string", "null"] },
+            "line": { "type": ["string", "integer", "null"] },
+            "inputs": { "type": "array", "items": { "$ref": "#/$defs/Source" } }
+          }
+        },
+        "label": { "type": "string" }
+      }
+    },
+
+    "Confidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["score", "band", "needs_human", "basis"],
+      "properties": {
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "band": { "enum": ["high", "medium", "low"] },
+        "needs_human": { "type": "boolean" },
+        "basis": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["check", "result", "factor"],
+            "properties": {
+              "check": { "type": "string" },
+              "result": { "type": "string" },
+              "factor": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+
+    "Flag": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "message", "related"],
+      "properties": {
+        "code": { "enum": ["citation_blocked", "conflict", "missing_input", "unsupported", "low_confidence", "tool_failure"] },
+        "message": { "type": "string" },
+        "related": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "Goal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["objective", "constraints", "success_criteria", "assumptions", "open_questions"],
+      "properties": {
+        "objective": { "type": "string" },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["kind", "text"],
+            "properties": {
+              "kind": { "enum": ["deadline", "budget", "scope", "other"] },
+              "text": { "type": "string" },
+              "value": { "type": ["string", "number", "null"] }
+            }
+          }
+        },
+        "success_criteria": { "type": "array", "items": { "type": "string" } },
+        "assumptions": { "type": "array", "items": { "type": "string" } },
+        "open_questions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "Job": {
+      "type": "object", "additionalProperties": false,
+      "required": ["job_id", "project_id", "instruction", "status", "goal", "created_sim_date", "created_at", "plan_version"],
+      "properties": {
+        "job_id": { "type": "string", "pattern": "^JOB-\\d{4}$" },
+        "project_id": { "type": "string" },
+        "instruction": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["planning", "active", "done", "cancelled", "needs_human"] },
+        "goal": { "oneOf": [{ "$ref": "#/$defs/Goal" }, { "type": "null" }] },
+        "created_sim_date": { "$ref": "#/$defs/SimDate" },
+        "created_at": { "$ref": "#/$defs/Timestamp" },
+        "plan_version": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "StepWait": {
+      "type": "object", "additionalProperties": false,
+      "required": ["condition", "deadline_sim_date", "on_timeout"],
+      "properties": {
+        "condition": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["reply_from", "document_received", "days_elapsed"] },
+            "vendor_id": { "type": "string" },
+            "entity": { "type": "string" },
+            "days": { "type": "integer" }
+          }
+        },
+        "deadline_sim_date": { "$ref": "#/$defs/SimDate" },
+        "on_timeout": {
+          "type": "object", "additionalProperties": false,
+          "required": ["action"],
+          "properties": {
+            "action": { "enum": ["follow_up", "escalate", "flag"] },
+            "next_round": { "type": "integer" },
+            "escalate_after_round": { "type": "integer" }
+          }
+        }
+      }
+    },
+
+    "Step": {
+      "type": "object", "additionalProperties": false,
+      "required": ["step_id", "job_id", "seq", "type", "title", "tool", "inputs", "depends_on", "tier", "status", "reason", "sources", "confidence", "attempts", "added_in_plan_version"],
+      "properties": {
+        "step_id": { "type": "string", "pattern": "^STEP-\\d{4}-\\d{2,}$" },
+        "job_id": { "type": "string", "pattern": "^JOB-\\d{4}$" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "type": { "enum": ["query", "act", "wait", "analyze", "report"] },
+        "title": { "type": "string" },
+        "tool": { "type": ["string", "null"] },
+        "inputs": { "type": "object" },
+        "depends_on": { "type": "array", "items": { "type": "string" } },
+        "tier": { "$ref": "#/$defs/Tier" },
+        "status": { "enum": ["pending", "ready", "running", "done", "failed", "blocked", "waiting", "waiting_approval", "cancelled", "missing_input", "unsupported"] },
+        "wait": { "$ref": "#/$defs/StepWait" },
+        "result": { "type": ["object", "null"] },
+        "reason": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "added_in_plan_version": { "type": "integer", "minimum": 1 }
+      }
+    },
+
+    "PlanDiff": {
+      "type": "object", "additionalProperties": false,
+      "required": ["plan_version_from", "plan_version_to", "trigger", "add", "cancel", "modify", "reason"],
+      "properties": {
+        "plan_version_from": { "type": "integer" },
+        "plan_version_to": { "type": "integer" },
+        "trigger": {
+          "type": "object", "additionalProperties": false,
+          "required": ["summary"],
+          "properties": { "event_id": { "type": ["string", "null"] }, "summary": { "type": "string" } }
+        },
+        "add": { "type": "array", "items": { "type": "object" } },
+        "cancel": {
+          "type": "array",
+          "items": { "type": "object", "required": ["step_id", "reason"], "properties": { "step_id": { "type": "string" }, "reason": { "type": "string" } } }
+        },
+        "modify": {
+          "type": "array",
+          "items": { "type": "object", "required": ["step_id", "changes", "reason"], "properties": { "step_id": { "type": "string" }, "changes": { "type": "object" }, "reason": { "type": "string" } } }
+        },
+        "reason": { "type": "string" }
+      }
+    },
+
+    "Action": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action_id", "action_key", "job_id", "step_id", "action_type", "tier", "payload", "status"],
+      "properties": {
+        "action_id": { "type": "string", "pattern": "^ACT-\\d{4}$" },
+        "action_key": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "job_id": { "type": "string" },
+        "step_id": { "type": "string" },
+        "action_type": { "enum": ["update_log_field", "add_internal_note", "create_draft", "send_email", "notify_external", "issue_po"] },
+        "tier": { "$ref": "#/$defs/Tier" },
+        "payload": { "type": "object" },
+        "status": { "enum": ["proposed", "awaiting_approval", "intended", "confirmed", "rejected", "failed"] },
+        "approval_id": { "type": ["string", "null"] },
+        "external_ref": { "type": ["string", "null"] },
+        "before": {},
+        "after": {}
+      }
+    },
+
+    "Approval": {
+      "type": "object", "additionalProperties": false,
+      "required": ["approval_id", "job_id", "step_id", "action_id", "summary", "draft", "reason", "sources", "confidence", "status"],
+      "properties": {
+        "approval_id": { "type": "string", "pattern": "^APR-\\d{4}$" },
+        "job_id": { "type": "string" },
+        "step_id": { "type": "string" },
+        "action_id": { "type": "string" },
+        "summary": { "type": "string" },
+        "draft": { "type": "object" },
+        "reason": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "status": { "enum": ["pending", "approved", "rejected", "edited_approved"] },
+        "decision": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["by", "decided_sim_date"],
+              "properties": {
+                "by": { "type": "string" },
+                "note": { "type": ["string", "null"] },
+                "edited_draft": { "type": ["object", "null"] },
+                "decided_sim_date": { "$ref": "#/$defs/SimDate" }
+              }
+            }
+          ]
+        }
+      }
+    },
+
+    "Party": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "id", "name"],
+      "properties": {
+        "kind": { "enum": ["vendor", "us", "sub", "other"] },
+        "id": { "type": ["string", "null"] },
+        "name": { "type": "string" }
+      }
+    },
+
+    "Promise": {
+      "type": "object", "additionalProperties": false,
+      "required": ["promise_id", "source_message_id", "quote", "promisor", "promisee", "deliverable", "entity", "due_text", "due", "status", "status_history", "sources", "confidence"],
+      "properties": {
+        "promise_id": { "type": "string", "pattern": "^PRM-\\d{4}$" },
+        "source_message_id": { "type": "string" },
+        "quote": { "type": "string", "minLength": 1 },
+        "promisor": { "$ref": "#/$defs/Party" },
+        "promisee": { "$ref": "#/$defs/Party" },
+        "deliverable": { "type": "string" },
+        "entity": {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "id"],
+          "properties": { "type": { "enum": ["submittal", "po", "rfi", "other"] }, "id": { "type": ["string", "null"] } }
+        },
+        "due_text": { "type": "string" },
+        "due": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["earliest", "latest", "soft"],
+              "properties": { "earliest": { "$ref": "#/$defs/SimDate" }, "latest": { "$ref": "#/$defs/SimDate" }, "soft": { "type": "boolean" } }
+            }
+          ]
+        },
+        "status": { "enum": ["open", "kept", "at_risk", "broken", "superseded", "cancelled"] },
+        "supersedes": { "type": ["string", "null"] },
+        "superseded_by": { "type": ["string", "null"] },
+        "status_history": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["status", "sim_date", "reason"],
+            "properties": { "status": { "type": "string" }, "sim_date": { "$ref": "#/$defs/SimDate" }, "reason": { "type": "string" } }
+          }
+        },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Source" } },
+        "confidence": { "$ref": "#/$defs/Confidence" }
+      }
+    },
+
+    "PromiseCandidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["quote", "promisor_hint", "promisee_hint", "deliverable", "due_text", "entity_hint"],
+      "properties": {
+        "quote": { "type": "string" },
+        "promisor_hint": { "type": "string" },
+        "promisee_hint": { "type": "string" },
+        "deliverable": { "type": "string" },
+        "due_text": { "type": "string" },
+        "entity_hint": { "type": ["string", "null"] }
+      }
+    },
+
+    "Event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["event_id", "sim_day", "kind", "data"],
+      "properties": {
+        "event_id": { "type": "string", "pattern": "^EVT-" },
+        "sim_day": { "type": "integer", "minimum": 0 },
+        "kind": { "enum": ["inbound_email", "schedule_change", "po_change", "document_received", "tool_failure", "approver_unavailable"] },
+        "data": { "type": "object" }
+      }
+    },
+
+    "Range": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min", "likely", "max"],
+      "properties": { "min": { "type": "number" }, "likely": { "type": "number" }, "max": { "type": "number" } }
+    },
+
+    "ImpactResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["impact_id", "trigger", "slip_input_days", "milestone", "milestone_delay_days", "float_before_days", "chain", "on_critical_path", "sources", "confidence"],
+      "properties": {
+        "impact_id": { "type": "string", "pattern": "^IMP-\\d{4}$" },
+        "trigger": {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "ref"],
+          "properties": { "type": { "enum": ["promise", "po_change", "schedule_change", "manual"] }, "ref": { "type": "string" } }
+        },
+        "slip_input_days": { "$ref": "#/$defs/Range" },
+        "milestone": { "type": "string" },
+        "milestone_delay_days": { "$ref": "#/$defs/Range" },
+        "float_before_days": { "type": "number" },
+        "chain": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["node", "kind"],
+            "properties": {
+              "node": { "type": "string" },
+              "kind": { "enum": ["submittal", "fabrication", "delivery", "activity", "milestone"] },
+              "name": { "type": "string" }
+            }
+          }
+        },
+        "on_critical_path": { "type": "boolean" },
+        "rank": { "type": ["integer", "null"] },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Source" } },
+        "confidence": { "$ref": "#/$defs/Confidence" }
+      }
+    },
+
+    "ReportLine": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "category", "sources", "confidence"],
+      "properties": {
+        "text": { "type": "string" },
+        "category": { "enum": ["at_risk", "done", "waiting", "needs_human", "unsupported", "info"] },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } },
+        "confidence": { "$ref": "#/$defs/Confidence" }
+      }
+    },
+
+    "Report": {
+      "type": "object", "additionalProperties": false,
+      "required": ["job_id", "as_of_sim_date", "status", "summary", "lines", "actions_taken", "pending_approvals", "open_promises", "flags", "cost"],
+      "properties": {
+        "job_id": { "type": "string" },
+        "as_of_sim_date": { "$ref": "#/$defs/SimDate" },
+        "status": { "enum": ["done", "interim"] },
+        "summary": { "type": "string" },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/ReportLine" } },
+        "actions_taken": { "type": "array", "items": { "type": "string" } },
+        "pending_approvals": { "type": "array", "items": { "type": "string" } },
+        "open_promises": { "type": "array", "items": { "type": "string" } },
+        "flags": { "type": "array", "items": { "$ref": "#/$defs/Flag" } },
+        "cost": {
+          "type": "object", "additionalProperties": false,
+          "required": ["model_calls", "input_tokens", "output_tokens", "usd", "wall_seconds"],
+          "properties": {
+            "model_calls": { "type": "integer" },
+            "input_tokens": { "type": "integer" },
+            "output_tokens": { "type": "integer" },
+            "usd": { "type": "number" },
+            "wall_seconds": { "type": "number" }
+          }
+        }
+      }
+    },
+
+    "AuditEntry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["audit_id", "job_id", "step_id", "sim_date", "wall_time", "type", "summary", "data"],
+      "properties": {
+        "audit_id": { "type": "string", "pattern": "^AUD-\\d{6}$" },
+        "job_id": { "type": ["string", "null"] },
+        "step_id": { "type": ["string", "null"] },
+        "sim_date": { "$ref": "#/$defs/SimDate" },
+        "wall_time": { "$ref": "#/$defs/Timestamp" },
+        "type": { "enum": ["job_submitted", "plan_created", "plan_revised", "step_started", "step_finished", "tool_called", "model_called", "specialist_called", "action_intended", "action_confirmed", "reconciled", "retried_after_restart", "approval_requested", "approval_decided", "event_received", "duplicate_event_ignored", "promise_extracted", "promise_rejected", "promise_status_changed", "impact_computed", "citation_blocked", "retry", "step_blocked", "resumed", "clock_advanced"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "data": { "type": "object" }
+      }
+    },
+
+    "ToolSpec": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "description", "tier", "input_schema", "output_schema"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "tier": { "$ref": "#/$defs/Tier" },
+        "input_schema": { "type": "object" },
+        "output_schema": { "type": "object" }
+      }
+    },
+
+    "Out_submit_job": {
+      "type": "object", "required": ["job", "plan"],
+      "properties": { "job": { "$ref": "#/$defs/Job" }, "plan": { "type": "array", "items": { "$ref": "#/$defs/Step" } }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_job_status": {
+      "type": "object", "required": ["job", "steps", "pending_approvals", "sim_date"],
+      "properties": {
+        "job": { "$ref": "#/$defs/Job" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/Step" } },
+        "pending_approvals": { "type": "array", "items": { "$ref": "#/$defs/Approval" } },
+        "sim_date": { "$ref": "#/$defs/SimDate" },
+        "dummy": { "type": "boolean" }
+      }
+    },
+    "Out_list_pending_approvals": {
+      "type": "object", "required": ["approvals"],
+      "properties": { "approvals": { "type": "array", "items": { "$ref": "#/$defs/Approval" } }, "dummy": { "type": "boolean" } }
+    },
+    "Out_decide_approval": {
+      "type": "object", "required": ["approval", "action"],
+      "properties": { "approval": { "$ref": "#/$defs/Approval" }, "action": { "$ref": "#/$defs/Action" }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_report": {
+      "type": "object", "required": ["report"],
+      "properties": { "report": { "$ref": "#/$defs/Report" }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_promises": {
+      "type": "object", "required": ["promises"],
+      "properties": { "promises": { "type": "array", "items": { "$ref": "#/$defs/Promise" } }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_impact": {
+      "type": "object", "required": ["impact"],
+      "properties": { "impact": { "$ref": "#/$defs/ImpactResult" }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_audit_trail": {
+      "type": "object", "required": ["entries"],
+      "properties": { "entries": { "type": "array", "items": { "$ref": "#/$defs/AuditEntry" } }, "dummy": { "type": "boolean" } }
+    },
+    "Out_cancel_job": {
+      "type": "object", "required": ["job"],
+      "properties": { "job": { "$ref": "#/$defs/Job" }, "dummy": { "type": "boolean" } }
+    },
+    "Out_advance_clock": {
+      "type": "object", "required": ["sim_date_before", "sim_date_after", "processed", "summary"],
+      "properties": {
+        "sim_date_before": { "$ref": "#/$defs/SimDate" },
+        "sim_date_after": { "$ref": "#/$defs/SimDate" },
+        "processed": {
+          "type": "object", "required": ["events", "promises_checked", "steps_run"],
+          "properties": { "events": { "type": "integer" }, "promises_checked": { "type": "integer" }, "steps_run": { "type": "integer" } }
+        },
+        "summary": { "type": "string" },
+        "dummy": { "type": "boolean" }
+      }
+    },
+    "Out_inject_event": {
+      "type": "object", "required": ["event_id", "accepted", "summary"],
+      "properties": { "event_id": { "type": "string" }, "accepted": { "type": "boolean" }, "summary": { "type": "string" }, "dummy": { "type": "boolean" } }
+    },
+    "Out_get_world_state": {
+      "type": "object", "required": ["what", "rows", "sources"],
+      "properties": {
+        "what": { "enum": ["submittals", "schedule", "mailbox", "pos", "vendors", "promises"] },
+        "rows": { "type": "array", "items": { "type": "object" } },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } },
+        "dummy": { "type": "boolean" }
+      }
+    }
+  }
+}

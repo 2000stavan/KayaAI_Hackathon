@@ -1,0 +1,146 @@
+# TASKS: Phase-wise Development Plan
+
+> Source of truth for **what to build next**. Detailed specs live in `docs/` (feature IDs `F-xx`, requirement IDs `FR-xx`/`HR-xx`, scenarios `Sx`).
+> **Status keys:** `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` cut.
+> **Roles:** A = runtime · B = agent · C = data and story (see `docs/09-DEVELOPMENT-PLAN.md`).
+> **Stack (Q-04 resolved):** Python 3.11+ · `uv` · official MCP Python SDK (`mcp`) · SQLite (stdlib) · Anthropic SDK · `python-dateutil` · `jsonschema` · `pytest`.
+
+## Phase overview
+
+| Phase | Name | Day | Owner | Exit check |
+|---|---|---|---|---|
+| **P0** | Repo scaffold | Wed | A | `uv sync` works; package imports; tests run |
+| **P1** | MCP skeleton (dummy JSON) | Wed | A (+B schemas) | All 12 MCP tools callable from MCP Inspector or Claude Desktop, returning schema-valid dummy JSON |
+| **P2** | Project Alpha dataset and loader | Wed (freeze night) | C (+A loader) | Dataset loads into SQLite; every cross-reference resolves; tag `data-v1` |
+| **P3** | Durable core | Thu | A | S7 kill test and S8 duplicate test pass |
+| **P4** | Agent layer (model calls) | Thu–Fri | B | Job A gets a real goal and plan from the model, persisted and executed |
+| **P5** | Promise Ledger and trust layer | Thu–Fri | B | Promise extracted with verified quote; paraphrase blocked; S12 blocked; confidence on every item |
+| **P6** | Impact Graph (CPM) | Thu–Fri | C | Matches 3 hand-computed examples; slip range; ranking |
+| **P7** | Integration and end to end | Fri | All | Job A end to end from Claude Desktop; scenarios S1, S5–S9, S11, S12 pass; **feature freeze** |
+| **P8** | Generality | Fri | B + C | Job C runs; 5 unseen jobs graded |
+| **P9** | Deliverables | Sat–Sun | All | README, cost table, deck, video, fresh-clone test, submitted |
+
+**Never cut:** P1, P3, P5 (quote check, citations, confidence), P6, the core of P7, P9.
+**Cut order if late:** F-20 specialist scene → S2/S3/S4 → timeline view → Job C → unseen jobs reduced to 3.
+
+---
+
+## P0: Repo scaffold (A · Wed)
+- [x] P0.1 `pyproject.toml` (uv, Python ≥ 3.11) with dependencies: `mcp`, `anthropic`, `python-dateutil`, `jsonschema`; dev: `pytest`
+- [x] P0.2 Package layout per `docs/05-ARCHITECTURE.md` §9: `foreman/{mcp_server, engine, store, world, promises, impact, trust, sim}`
+- [x] P0.3 `.env.example` (`ANTHROPIC_API_KEY`, `FOREMAN_MODEL`, `FOREMAN_PACE_SECONDS`, `FOREMAN_DB`); `.gitignore` covers `.env`, `*.db`, `.venv`
+- [x] P0.4 `LICENSE` (MIT)
+- [x] P0.5 `foreman/config.py`: reads env with defaults (no key required for the skeleton)
+- [x] P0.6 Minimal `README.md` stub (full README in P9)
+- [x] P0.7 `tests/` with one smoke test; `uv run pytest` passes
+
+**Done when:** fresh `uv sync && uv run pytest` passes.
+
+## P1: MCP skeleton with dummy JSON (A + B · Wed)
+- [x] P1.1 JSON Schemas in `schemas/` for the shared formats in `docs/06-DATA-MODEL.md`: Source, Confidence, Flag, Job, Step, Action, Approval, Promise, Event, ImpactResult, Report, AuditEntry, ToolSpec
+- [x] P1.2 `foreman/schemas.py`: loads schemas and validates (used by tests and, later, at runtime)
+- [x] P1.3 `foreman/dummy.py`: realistic, **schema-valid** dummy payloads (Project Alpha IDs), all marked `"dummy": true` so nothing fake is mistaken for real
+- [x] P1.4 `foreman/mcp_server.py`: stdio MCP server exposing all 12 tools from F-01: `submit_job, get_job_status, list_pending_approvals, decide_approval, get_report, get_promises, get_impact, get_audit_trail, cancel_job, advance_clock, inject_event, get_world_state`
+- [x] P1.5 Tool registry constant (`foreman/tools.py`) = the **single tool list with tiers** (06 §15, D-17)
+- [x] P1.6 Tests: every MCP tool's dummy output validates against its schema; tool registry tiers match the docs
+- [~] P1.7 Run with MCP Inspector or an MCP client script; README snippet for the Claude Desktop config
+
+**Done when:** an MCP client lists 12 tools and each returns schema-valid JSON.
+
+## P2: Project Alpha dataset and loader (C + A · Wed, freeze tonight)
+- [ ] P2.1 `data/project_alpha/project.json` (sim start Mon 2027-01-11, milestones, PM contact)
+- [ ] P2.2 `activities.csv` (25) and `activity_links.csv` (~30): backbone from `docs/07-MOCK-DATA.md` §4
+- [ ] P2.3 `vendors.csv` (8, all "(fictional)") and `contacts.csv` (~14, `@example.com`, one out-of-office with delegate)
+- [ ] P2.4 `spec_index.csv` (6–8): **section numbers verified on wbdg.org**, or labelled synthetic
+- [ ] P2.5 `submittals.csv` (15; ~5 more than a week late; `SUB-26-05` critical; one late with plenty of float)
+- [ ] P2.6 `pos.csv` (6) and `po_lines.csv` (~15; fictional patterned model numbers); chiller PO for Job C; quote with 32-week lead time
+- [ ] P2.7 `mailbox_seed.jsonl` (~10 threads, messy on purpose) and `expected/promises.json`
+- [ ] P2.8 `expected/impact_examples.json`: 3 hand-computed CPM answers
+- [ ] P2.9 `docs/sources.md`: every external URL and its use
+- [ ] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly)
+- [ ] P2.11 Freeze: tag `data-v1`
+
+**Done when:** loader passes with 0 broken references; tag pushed.
+
+## P3: Durable core (A · Thu)
+- [ ] P3.1 `store/db.py`: SQLite connection, migrations for all tables in 06 §16, transaction helper
+- [ ] P3.2 `store/audit.py`: append-only audit writer (plain-English `summary` required)
+- [ ] P3.3 `world/mail_service.py`: own table, `send(action_key, payload)` with UNIQUE key (returns existing on repeat), `lookup(key)`, fault injection (`tool_faults`)
+- [~] P3.4 `trust/tiers.py`: tier policy from the tool registry; `effective_tier = max(policy, model, confidence escalation)`
+- [ ] P3.5 Action keys: `sha256(job|step|type|recipient|round)[:16]`
+- [ ] P3.6 `engine/executor.py`: step state machine; `intended → send → confirmed` with commits; pace sleeps (`FOREMAN_PACE_SECONDS`)
+- [ ] P3.7 Approval gate: create approval for T2; `decide_approval` approve / reject / edit
+- [ ] P3.8 `sim/clock.py`: `advance_clock` day by day; `sim/events.py`: event intake with `event_id` dedupe
+- [ ] P3.9 `engine/resume.py`: reconcile `intended` actions; reset `running` → `ready`; keep waits; audit `resumed`
+- [ ] P3.10 Retry with backoff (3×) → `blocked` → retry next sim day (F-19)
+- [ ] P3.11 `sim/runner.py` CLI: `foreman-run scenario S7 --pace 3` + scorecard printer
+- [ ] P3.12 Tests: S7 kill variants 2 and 3 (kill via subprocess), S8 duplicate event, T2 never without approval, email requested as T1 forced to T2
+
+**Done when:** a real Ctrl+C mid-send → restart → exactly 1 message; S8 passes.
+
+## P4: Agent layer (B · Thu–Fri)
+- [ ] P4.1 `engine/llm.py`: Anthropic client wrapper with structured output (tool use or JSON schema), low temperature, prompt caching, and **logging of model, tokens, latency and cost** to the audit log (F-22)
+- [ ] P4.2 `engine/intake.py`: instruction → `goal` (validated; open questions instead of guesses)
+- [ ] P4.3 `engine/planner.py`: goal → steps using **only registered tools**; validated; tier policy applied
+- [ ] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
+- [ ] P4.5 Wait steps and follow-up rules (chase round 2 on day +3; escalate after round 2)
+- [ ] P4.6 `engine/report.py`: facts → report lines (sources and confidence per line)
+- [ ] P4.7 `unsupported` and `missing_input` handling
+- [ ] P4.8 Tests with a **fake LLM** (recorded responses) so tests don't spend credits
+
+**Done when:** Job A's goal and plan come from the model, persist, and execute through P3.
+
+## P5: Promise Ledger and trust layer (B · Thu–Fri)
+- [ ] P5.1 `promises/extract.py`: model → `PromiseCandidate[]`
+- [ ] P5.2 `promises/verify.py`: normalized word-for-word quote check (paraphrase fails)
+- [ ] P5.3 `promises/dates.py`: "by Friday", "early next week", "end of month", "in 2 weeks", "Jan 22" → exact or range; unparseable → null and `needs_human`
+- [ ] P5.4 Entity link (explicit ID → keyword match → flag)
+- [ ] P5.5 `promises/lifecycle.py`: open / kept / at_risk / broken / superseded / cancelled on tick and message; broken → follow-up step and impact run
+- [ ] P5.6 `trust/citations.py`: checker for all 9 source types (05 §7); blocks with `Flag citation_blocked`
+- [ ] P5.7 `trust/confidence.py`: product of factors (promise, impact, step), minimum for report lines; bands; `basis[]`
+- [ ] P5.8 Tests: date table, quote check, every citation type valid and invalid, S12 negative test, confidence maths
+
+**Done when:** planted promises are extracted with verified quotes, and an invented citation is blocked.
+
+## P6: Impact Graph (C · Thu–Fri)
+- [ ] P6.1 `impact/graph.py`: activities plus derived supply-chain nodes (SUB review → FAB → DEL → install)
+- [ ] P6.2 `impact/cpm.py`: forward and backward pass, working days, total float, critical path
+- [ ] P6.3 `impact/slip.py`: min / likely / max slip → three runs → milestone delay range plus driving chain
+- [ ] P6.4 `impact/rank.py`: rank at-risk items by likely milestone delay, then float used
+- [ ] P6.5 `ImpactResult` with `computation` source and confidence
+- [ ] P6.6 Tests against `expected/impact_examples.json`
+
+**Done when:** all 3 hand examples match exactly.
+
+## P7: Integration and end to end (All · Fri → FEATURE FREEZE)
+- [ ] P7.1 Replace dummy MCP handlers with real engine calls (keep the same output shapes)
+- [ ] P7.2 Promise → broken → impact → follow-up → report flow
+- [ ] P7.3 Scenario files S1, S5, S6, S7, S8, S9, S11, S12 (+ S2/S3/S4 if time)
+- [ ] P7.4 Scorecard passes for all must-have scenarios
+- [ ] P7.5 Timeline view (F-18): `get_audit_trail(until_day)` plus a static HTML or terminal render
+- [ ] P7.6 Job A end to end from Claude Desktop
+- [ ] P7.7 One-command demo run (`uv run foreman-demo`)
+- [ ] P7.8 **Fresh-clone test** (Fri night) → tag `freeze`
+
+## P8: Generality (B + C · Fri)
+- [ ] P8.1 Job C (chiller slip): runs with **no new code paths**
+- [ ] P8.2 5 unseen jobs (written by an outsider) run once, graded pass / partial / fail
+- [ ] P8.3 (COULD) F-20 specialist disagreement: `lead_time_specialist` mock plus conflict flag (S10)
+
+## P9: Deliverables (All · Sat–Sun)
+- [ ] P9.1 Measure cost and latency per Job A run and per step; models named
+- [ ] P9.2 README complete (outline in `docs/11-DELIVERABLES.md` §3)
+- [ ] P9.3 Deck, 8–10 slides (outline in 11 §2), PDF export
+- [ ] P9.4 Video under 5:00 from real runs (script in 11 §1); keep raw recordings
+- [ ] P9.5 Final fresh-clone test; repo public; MIT
+- [ ] P9.6 Submission checklist (11 §4) → submit by **Sun midday IST** → tag `round1-submission`
+
+---
+
+## Progress log
+| Date | Phase | Note |
+|---|---|---|
+| 2 Dec | Planning | Docs complete and consistent (commits `0c606d0`, `f1b7cb6`, `08fdefe`) |
+| 2 Dec | P0 done | uv project, package layout, MIT, `.env.example`, `.gitignore`, README stub. Stack: Python 3.13 + uv, `mcp` 2.3 (v2 API: `MCPServer`, not `FastMCP`) |
+| 2 Dec | P1 nearly done | 12 MCP tools return schema-valid dummy JSON (`"dummy": true`); all shared formats in `schemas/foreman.schema.json` (one file, one `$def` per format); 23 tests pass, including launching the real stdio server. **Left:** P1.7 check by hand in Claude Desktop or MCP Inspector |
+| 2 Dec | P3.4 started | Tier policy (`effective_tier`) is in `foreman/tools.py` with tests; the approval gate itself is still P3.7 |
