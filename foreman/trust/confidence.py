@@ -34,6 +34,19 @@ def minimum(confs: list[dict[str, Any]]) -> dict[str, Any]:
     return {**low, "basis": [{"check": "weakest_input", "result": f"min of {len(confs)}", "factor": low["score"]}]}
 
 
+# Promise factors (05 section 6). A quote that isn't found word for word never gets a score:
+# the promise is rejected outright.
+PROMISE_DUE = {"exact": 1.0, "soft_range": 0.75, "unparseable": 0.4}
+PROMISE_ENTITY = {"explicit_id": 1.0, "vendor_and_keywords": 0.8, "no_match": 0.4}
+PROMISE_PROMISOR = {"known_contact": 1.0, "unknown_sender": 0.7}
+
+
+def promise(due: str, entity: str, promisor: str) -> dict[str, Any]:
+    return from_factors([("quote_verbatim", "pass", 1.0), ("due_date", due, PROMISE_DUE[due]),
+                         ("entity_link", entity, PROMISE_ENTITY[entity]),
+                         ("promisor", promisor, PROMISE_PROMISOR[promisor])])
+
+
 # Impact factors (05 section 6)
 IMPACT_ASSUMED_LINK = 0.7
 IMPACT_DEFAULT_LEAD_TIME = 0.6

@@ -6,8 +6,8 @@
 - T2 tools: never run here directly. `build_payload` drafts what WOULD be sent; the executor
   sends it through the mail service only after human approval.
 
-Tools that later phases provide (list_promises: P5, lead_time_specialist: P8) are simply not
-registered yet, so a step using them ends `unsupported` instead of faking it.
+Tools that later phases provide (lead_time_specialist: P8) are simply not registered yet, so a
+step using them ends `unsupported` instead of faking it.
 """
 
 from __future__ import annotations
@@ -208,10 +208,18 @@ def compute_impact(conn, inputs, today):
         raise ToolInputError(str(e)) from e
 
 
+def list_promises(conn, inputs, today):
+    """Promise Ledger (P5): tracked promises, each citing its source email and exact quote."""
+    from foreman.promises.ledger import list_promises as _list
+
+    rows = _list(conn, status=inputs.get("status"), entity_id=inputs.get("entity_id"))
+    return {"rows": rows, "sources": [{"type": "promise", "ref": p["promise_id"]} for p in rows]}
+
+
 READ_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
     "read_submittal_log": read_submittal_log, "read_mailbox": read_mailbox, "read_schedule": read_schedule,
     "read_pos": read_pos, "read_vendors": read_vendors, "read_spec_index": read_spec_index,
-    "compute_impact": compute_impact,
+    "compute_impact": compute_impact, "list_promises": list_promises,
 }
 WRITE_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
     "update_log_field": update_log_field, "add_internal_note": add_internal_note, "create_draft": create_draft,

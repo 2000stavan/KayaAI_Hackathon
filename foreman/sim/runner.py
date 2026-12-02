@@ -56,6 +56,12 @@ def _auto_approve(eng: Engine) -> int:
 def run(scenario: dict[str, Any], db: Path | str, *, fresh: bool = False) -> dict[str, Any]:
     eng = Engine.open(db, fresh=fresh)
     sid = scenario["id"]
+    if scenario.get("promise_extractor") == "recorded":
+        from foreman.config import load_config
+        from foreman.promises.extract import RecordedExtractor
+
+        eng.extractor = RecordedExtractor(load_config().data_dir / "recorded" / "promise_extractions.json")
+        eng.scan_mailbox()  # only scans messages not scanned yet, so safe on resume
     run_row = eng.conn.execute("SELECT job_id FROM scenario_runs WHERE scenario_id=?", (sid,)).fetchone()
     if run_row is None:
         def record(conn: sqlite3.Connection, job_id: str) -> None:

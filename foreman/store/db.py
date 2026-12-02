@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS scenario_runs (
 CREATE TABLE IF NOT EXISTS promises (
   promise_id TEXT PRIMARY KEY, source_message_id TEXT NOT NULL, entity_id TEXT, due_earliest TEXT,
   due_latest TEXT, soft INTEGER, status TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS promise_scans (
+  message_id TEXT PRIMARY KEY, scanned_sim_date TEXT NOT NULL, extractor TEXT NOT NULL,
+  candidates INTEGER NOT NULL, accepted INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS impacts (impact_id TEXT PRIMARY KEY, trigger_ref TEXT, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, step_id TEXT, sim_date TEXT NOT NULL,

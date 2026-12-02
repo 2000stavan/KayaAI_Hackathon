@@ -92,14 +92,14 @@
 **Done when:** Job A's goal and plan come from the model, persist, and execute through P3.
 
 ## P5: Promise Ledger and trust layer (B · Thu–Fri)
-- [ ] P5.1 `promises/extract.py`: model → `PromiseCandidate[]`
-- [ ] P5.2 `promises/verify.py`: normalized word-for-word quote check (paraphrase fails)
-- [ ] P5.3 `promises/dates.py`: "by Friday", "early next week", "end of month", "in 2 weeks", "Jan 22" → exact or range; unparseable → null and `needs_human`
-- [ ] P5.4 Entity link (explicit ID → keyword match → flag)
-- [ ] P5.5 `promises/lifecycle.py`: open / kept / at_risk / broken / superseded / cancelled on tick and message; broken → follow-up step and impact run
-- [ ] P5.6 `trust/citations.py`: checker for all 9 source types (05 §7); blocks with `Flag citation_blocked`
-- [~] P5.7 `trust/confidence.py`: product of factors (promise, impact, step), minimum for report lines; bands; `basis[]`
-- [ ] P5.8 Tests: date table, quote check, every citation type valid and invalid, S12 negative test, confidence maths
+- [~] P5.1 `promises/extract.py`: model → `PromiseCandidate[]`
+- [x] P5.2 `promises/verify.py`: normalized word-for-word quote check (paraphrase fails)
+- [x] P5.3 `promises/dates.py`: "by Friday", "early next week", "end of month", "in 2 weeks", "Jan 22" → exact or range; unparseable → null and `needs_human`
+- [x] P5.4 Entity link (explicit ID → keyword match → flag)
+- [x] P5.5 `promises/lifecycle.py`: open / kept / at_risk / broken / superseded / cancelled on tick and message; broken → follow-up step and impact run
+- [x] P5.6 `trust/citations.py`: checker for all 9 source types (05 §7); blocks with `Flag citation_blocked`
+- [x] P5.7 `trust/confidence.py`: product of factors (promise, impact, step), minimum for report lines; bands; `basis[]`
+- [x] P5.8 Tests: date table, quote check, every citation type valid and invalid, S12 negative test, confidence maths
 
 **Done when:** planted promises are extracted with verified quotes, and an invented citation is blocked.
 
@@ -150,3 +150,4 @@
 | 2 Dec | P2 built | Project Alpha dataset (25 activities, 15 submittals, 6 POs, 16 emails, 13 UFGS refs verified on wbdg.org) plus `expected/` answers checked by a separate script; `uv run foreman-load` validates every cross-reference and loads SQLite. 51 tests pass. **Left:** P2.11 tag `data-v1` on commit; details in `docs/07-MOCK-DATA.md` §8 |
 | 2 Dec | P3 built | Durable core: SQLite store with explicit transactions, audit log, mail service keyed by action key, approval gate (T2 always; low-confidence T1 escalated), reversible writes with old values, D-18 follow-up policy (`foreman/policy.py`), retries (D-19), event intake with dedupe, simulated days, `resume()`, and `uv run foreman-run`. Scenarios S1, S1-escalate (new: round 2 then escalate), S6, S7, S8 use **scripted plans** until the P4 planner exists. S1's reply moved to day 2 so it lands before the 3-working-day deadline. Kill tests: hard exit at both crash points (`FOREMAN_CRASH_AT`, test only) and a real external SIGKILL mid-send. 74 tests pass |
 | 2 Dec | P6 built | Impact Graph in `foreman/impact/` (graph from the DB, forward and backward passes, float to target and to forecast, slip min/likely/max, driving chain, ranking, stored results). Written separately from the scratch script and matches all 3 expected examples exactly. `compute_impact` is now a real T0 tool. `milestone_delay_days` means days past the milestone's TARGET; `on_critical_path` means it drives the current forecast. Impact confidence lives in `foreman/trust/confidence.py` (P5.7 started). 85 tests pass |
+| 2 Dec | P5 built (except live model) | Promise Ledger in `foreman/promises/` (date rules, word-for-word quote check, entity linking, parties, supersede, lifecycle open/at_risk/broken/kept) and `foreman/trust/citations.py` (all 9 source types; blocks and flags). Matches all 10 planted promises and their statuses at sim start; the planted paraphrase is rejected; the no-date promise scores 0.32 and needs a person. Wired into the engine: new inbound emails are scanned, promises are re-evaluated daily, `list_promises` is a T0 tool, and D-18's promise rules work (open promise moves the wait deadline; a promise that breaks after the wait started times it out). **P5.1 left:** the model-backed extractor; until P4, `RecordedExtractor` replays `data/project_alpha/recorded/promise_extractions.json`, a HAND-WRITTEN stand-in for model output (labelled as such). Scenarios opt in with `"promise_extractor": "recorded"`. 121 tests pass |

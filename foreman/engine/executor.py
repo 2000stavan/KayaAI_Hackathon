@@ -26,6 +26,8 @@ from typing import Any
 
 from foreman import policy, tools
 from foreman.config import Config, load_config
+from foreman.promises import ledger, lifecycle
+from foreman.promises.extract import Extractor
 from foreman.sim import clock
 from foreman.store import audit
 from foreman.store.db import connect, next_id, state_get, state_set, tx
@@ -63,6 +65,16 @@ class Engine:
         self.cfg = cfg or load_config()
         # Hooks for later phases: called with (engine, event_dict) after an event is applied (P5 promises).
         self.event_hooks: list[Callable[[Engine, dict[str, Any]], None]] = []
+        # Promise extractor (P5): model-backed in P4, or a RecordedExtractor offline. None = don't extract.
+        self.extractor: Extractor | None = None
+
+    def scan_mailbox(self) -> list[dict[str, Any]]:
+        """Extract promises from every message not yet scanned, then update promise statuses for today."""
+        if self.extractor is None:
+            return []
+        found = ledger.scan_mailbox(self.conn, self.extractor, self.today)
+        lifecycle.evaluate_all(self.conn, self.today)
+        return found
 
     # ------------------------------------------------------------------ setup
 
@@ -418,7 +430,11 @@ class Engine:
     def _start_wait(self, step: sqlite3.Row) -> None:
         wait = json.loads(step["wait_json"])
         inputs = json.loads(step["inputs_json"])
-        filled = policy.fill_wait(wait, self.today, int(inputs.get("round", 1)))
+        cond = wait["condition"]
+        # D-18: an open promise moves the deadline to its latest due date + 1 working day.
+        due = ledger.latest_open_due(self.conn, cond.get("vendor_id"), cond.get("entity"))
+        filled = policy.fill_wait(wait, self.today, int(inputs.get("round", 1)),
+                                  promise_latest_due=due if due and due >= self.today else None)
         meta = {**self._meta(step["step_id"]), "wait_started": self.today}
         with tx(self.conn):
             self.conn.execute("UPDATE steps SET wait_json=? WHERE step_id=?", (json.dumps(filled), step["step_id"]))
@@ -464,8 +480,19 @@ class Engine:
                 self._finish(step_id, met, sources=met.pop("sources", []))
             return
         wait = json.loads(step["wait_json"])
-        if self.today < wait["deadline_sim_date"] or wait["condition"]["kind"] == "days_elapsed":
+        if wait["condition"]["kind"] == "days_elapsed":
             return
+        cond = wait["condition"]
+        started = self._meta(step_id).get("wait_started", self.today)
+        broken = ledger.broken_since(self.conn, cond.get("vendor_id"), cond.get("entity"), started)
+        if self.today < wait["deadline_sim_date"] and not broken:
+            return
+        if broken:  # D-18: a broken promise counts as the timeout of the current round
+            with tx(self.conn):
+                audit.write(self.conn, "step_finished",
+                            f"{broken['promise_id']} broke (\"{broken['quote']}\"), so this wait times out now (policy D-18).",
+                            job_id=job_id, step_id=step_id, data={"promise_id": broken["promise_id"]})
+            wait = {**wait, "deadline_sim_date": self.today}
         action = wait["on_timeout"]["action"]
         if action == "follow_up":
             self._follow_up(step, wait)
@@ -542,6 +569,9 @@ class Engine:
             summary = self._apply_event(event)
             self.conn.execute("UPDATE events SET processed=1 WHERE event_id=?", (event["event_id"],))
             audit.write(self.conn, "event_received", summary, data={"event_id": event["event_id"], "kind": event["kind"]})
+        if event["kind"] == "inbound_email" and self.extractor is not None:
+            ledger.process_message(self.conn, event["data"]["message_id"], self.extractor, self.today)
+            lifecycle.evaluate_all(self.conn, self.today)
         for hook in self.event_hooks:
             hook(self, event)
         return True
@@ -580,6 +610,7 @@ class Engine:
         """Everything due today: events, blocked retries, waits, runnable steps. Safe to re-run after a crash."""
         for ev in scheduled or []:
             self.ingest_event(ev)
+        lifecycle.evaluate_all(self.conn, self.today)   # promises can break or be kept today
         self._retry_blocked()
         for s in self.conn.execute("SELECT step_id FROM steps WHERE status='waiting'").fetchall():
             self._check_wait(self._step_row(s[0]))
