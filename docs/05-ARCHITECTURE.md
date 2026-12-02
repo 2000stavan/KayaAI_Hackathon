@@ -121,17 +121,19 @@ Every inbound event has an `event_id`; the `events` table has UNIQUE(`event_id`)
 
 ## 5. Approval gate and tier policy
 
-- The tier policy is a **code table** keyed by `action_type`:
-  - T0: `read_mailbox, read_log, read_schedule, read_pos, compute_impact, search_vendors_in_dataset`
-  - T1: `update_log_field, add_internal_note, create_draft`
-  - T2: `send_email, issue_po, notify_external`
+- The tier policy is a **code table** keyed by tool name. It is the same list as the tool registry in [06 §15](06-DATA-MODEL.md); that list is the single source of truth:
+  - T0 (read or compute): `read_mailbox, read_submittal_log, read_schedule, read_pos, read_vendors, read_spec_index, list_promises, compute_impact, lead_time_specialist`
+  - T1 (reversible write): `update_log_field, add_internal_note, create_draft`
+  - T2 (irreversible): `send_email, notify_external, issue_po`
 - `effective_tier = max(policy_tier, model_suggested_tier, confidence_escalation)` where confidence < 0.5 on a T1 → T2.
 - An approval record holds: action payload (full email text), reason (from the plan), sources, confidence, status `pending → approved | rejected | edited_approved`, decided by, note.
 - Edit-then-approve stores both the original and the edited payload.
 
 ## 6. Confidence model (decision D-08)
 
-Confidence = **product (or minimum) of check-based factors**, always with a `basis[]` explanation. No model self-rating as the main signal.
+Confidence is calculated from checks, always with a `basis[]` explanation. No model self-rating as the main signal.
+- **Promises, impact results and plan steps:** `score = product of the factors` below (start at 1.0).
+- **Report lines:** `score = minimum` of the items they are built from.
 
 ### Promise confidence
 | Check | Pass | Fail or partial |
@@ -159,21 +161,21 @@ Starts at 1.0; ×0.6 if a required input is assumed; ×0.5 if the tool's output 
 
 ## 7. Citation checker
 
-Source types and their checks:
+Every source uses the `Source` format from [06 §1](06-DATA-MODEL.md): `{ type, ref, locator, label }`. `ref` is always the ID being cited; `locator` holds the optional detail.
 
-| `type` | Required fields | Check |
-|---|---|---|
-| `email` | `message_id`, optional `quote` | message exists in mail; quote is a normalized substring of the body |
-| `file_row` | `file`, `row_id`, optional `field` | file loaded and row exists |
-| `activity` | `activity_id` | activity exists in schedule |
-| `submittal` | `submittal_id` | exists in submittal log |
-| `po` | `po_id`, optional `line` | exists (and line exists) |
-| `promise` | `promise_id` | exists |
-| `spec` | `spec_ref` (e.g. "UFGS 26 xx xx §2.1") | exists in spec index file |
-| `vendor` | `vendor_id` | exists in vendor directory |
-| `computation` | `method` ("cpm"), `inputs[]` (other sources) | every input source passes |
+| `type` | `ref` | `locator` fields | Check |
+|---|---|---|---|
+| `email` | message ID (`MSG-0042`) | `quote?` | message exists in mail; quote is a normalized substring of the body |
+| `file_row` | file name (`pos.csv`) | `row_id`, `field?` | file loaded and row exists (and field exists) |
+| `activity` | activity ID (`A-2140`) | none | activity exists in schedule |
+| `submittal` | submittal ID (`SUB-26-05`) | `field?` | exists in submittal log |
+| `po` | PO ID (`PO-118`) | `line?` | exists (and line exists) |
+| `promise` | promise ID (`PRM-0007`) | none | exists |
+| `spec` | spec ref (e.g. "UFGS 26 xx xx") | `line?` (e.g. "§2.1") | exists in spec index file |
+| `vendor` | vendor ID (`VEN-07`) | none | exists in vendor directory |
+| `computation` | method (`cpm`) | `inputs[]` (other `Source`s) | every input source passes |
 
-Invalid → item removed, `flags[]` entry `{reason:"citation_blocked", detail}`, audit `citation_blocked`.
+Invalid → item removed, `flags[]` entry `{ "code": "citation_blocked", "message": "<what failed>", "related": ["<item id>"] }` (the `Flag` format, [06 §3](06-DATA-MODEL.md)), audit `citation_blocked`.
 
 ## 8. Model usage
 

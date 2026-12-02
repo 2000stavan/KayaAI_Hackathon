@@ -18,6 +18,11 @@
 | D-12 | 2 Dec | Engine is **tick-driven** (work happens on tool calls or clock advance), not a background daemon | Deterministic days; simpler | Background scheduler |
 | D-13 | 2 Dec | Demo client = **Claude Desktop over MCP** (stdio); MCP Inspector as backup | Visually proves "callable by another agent" | Custom UI as the main client |
 
+| D-14 | 2 Dec | **Citations use only the 06 `Source` format** (`type, ref, locator, label`); the 05 §7 checker table rewritten to match | 05 and 06 disagreed on field names | Per-type fields (`message_id`, `submittal_id`, …) |
+| D-15 | 2 Dec | **Blocked citations use the 06 `Flag` format** (`code, message, related`) | 05 used `{reason, detail}` | Separate flag shape |
+| D-16 | 2 Dec | **Confidence = product of factors** for promises, impacts and steps; **minimum** for report lines | 05 left "product or minimum" open | Minimum everywhere |
+| D-17 | 2 Dec | **One tool list** (06 §15) is the source of truth; 05 §5 tier policy matches it. `lead_time_specialist` is T0 | 05 and 06 listed different tool names | Two lists |
+
 *Add new decisions here with the date. Never silently change a frozen decision.*
 
 ## 2. Open questions (resolve Wed)

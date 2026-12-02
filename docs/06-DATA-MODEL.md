@@ -246,7 +246,15 @@ For `model_called`, `data` = `{ model, purpose, input_tokens, output_tokens, lat
 ```json
 { "name": "send_email", "description": "…", "tier": "T2", "input_schema": { }, "output_schema": { } }
 ```
-**Initial tool list:** `read_mailbox, read_submittal_log, read_schedule, read_pos, read_vendors, read_spec_index, compute_impact, list_promises, update_log_field, add_internal_note, create_draft, send_email, notify_external, issue_po (always T2; demo only), lead_time_specialist (COULD)`.
+**Tool list (single source of truth; the tier policy in [05 §5](05-ARCHITECTURE.md) must match it):**
+
+| Tier | Tools |
+|---|---|
+| T0 (read or compute) | `read_mailbox, read_submittal_log, read_schedule, read_pos, read_vendors, read_spec_index, list_promises, compute_impact, lead_time_specialist (COULD)` |
+| T1 (reversible write) | `update_log_field, add_internal_note, create_draft` |
+| T2 (irreversible, always approval) | `send_email, notify_external, issue_po (demo only)` |
+
+The `action_type` values in §7 are the T1 and T2 tool names.
 
 ---
 
