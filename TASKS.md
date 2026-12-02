@@ -43,7 +43,7 @@
 - [x] P1.4 `foreman/mcp_server.py`: stdio MCP server exposing all 12 tools from F-01: `submit_job, get_job_status, list_pending_approvals, decide_approval, get_report, get_promises, get_impact, get_audit_trail, cancel_job, advance_clock, inject_event, get_world_state`
 - [x] P1.5 Tool registry constant (`foreman/tools.py`) = the **single tool list with tiers** (06 §15, D-17)
 - [x] P1.6 Tests: every MCP tool's dummy output validates against its schema; tool registry tiers match the docs
-- [~] P1.7 Run with MCP Inspector or an MCP client script; README snippet for the Claude Desktop config
+- [x] P1.7 Run with MCP Inspector or an MCP client script; README snippet for the Claude Desktop config (verified 2 Dec: MCP client launched `uv --directory <fresh clone> run foreman-mcp`, 12 tools, calls OK)
 
 **Done when:** an MCP client lists 12 tools and each returns schema-valid JSON.
 
@@ -83,7 +83,7 @@
 - [x] P4.1 `engine/llm.py`: provider-agnostic model wrapper (xAI Grok by default, D-20) with strict JSON-schema output, and **logging of model, tokens, latency and cost** to the audit log (F-22)
 - [x] P4.2 `engine/intake.py`: instruction → `goal` (validated; open questions instead of guesses)
 - [x] P4.3 `engine/planner.py`: goal → steps using **only registered tools**; validated; tier policy applied
-- [~] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
+- [x] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
 - [x] P4.5 Wait steps: the planner sets only `wait.condition`; timings come from `FOLLOW_UP_POLICY` (P3.13, D-18). Planner validation calls the policy to fill `deadline_sim_date` and `on_timeout`; the planner prompt says timings are not its job
 - [x] P4.6 `engine/report.py`: facts → report lines (sources and confidence per line)
 - [x] P4.7 `unsupported` and `missing_input` handling
@@ -114,14 +114,14 @@
 **Done when:** all 3 hand examples match exactly.
 
 ## P7: Integration and end to end (All · Fri → FEATURE FREEZE)
-- [ ] P7.1 Replace dummy MCP handlers with real engine calls (keep the same output shapes)
-- [ ] P7.2 Promise → broken → impact → follow-up → report flow
-- [ ] P7.3 Scenario files S1, S5, S6, S7, S8, S9, S11, S12 (+ S2/S3/S4 if time)
-- [ ] P7.4 Scorecard passes for all must-have scenarios
-- [ ] P7.5 Timeline view (F-18): `get_audit_trail(until_day)` plus a static HTML or terminal render
-- [ ] P7.6 Job A end to end from Claude Desktop
-- [ ] P7.7 One-command demo run (`uv run foreman-demo`)
-- [ ] P7.8 **Fresh-clone test** (Fri night) → tag `freeze`
+- [x] P7.1 Replace dummy MCP handlers with real engine calls (keep the same output shapes)
+- [x] P7.2 Promise → broken → impact → follow-up → report flow
+- [x] P7.3 Scenario files S1, S5, S6, S7, S8, S9, S11, S12 (+ S2/S3/S4 if time)
+- [x] P7.4 Scorecard passes for all must-have scenarios
+- [x] P7.5 Timeline view (F-18): `get_audit_trail(until_day)` plus a static HTML or terminal render
+- [~] P7.6 Job A end to end from Claude Desktop
+- [x] P7.7 One-command demo run (`uv run foreman-demo`)
+- [~] P7.8 **Fresh-clone test** (Fri night) → tag `freeze`
 
 ## P8: Generality (B + C · Fri)
 - [ ] P8.1 Job C (chiller slip): runs with **no new code paths**
@@ -152,3 +152,5 @@
 | 2 Dec | P6 built | Impact Graph in `foreman/impact/` (graph from the DB, forward and backward passes, float to target and to forecast, slip min/likely/max, driving chain, ranking, stored results). Written separately from the scratch script and matches all 3 expected examples exactly. `compute_impact` is now a real T0 tool. `milestone_delay_days` means days past the milestone's TARGET; `on_critical_path` means it drives the current forecast. Impact confidence lives in `foreman/trust/confidence.py` (P5.7 started). 85 tests pass |
 | 2 Dec | P5 built (except live model) | Promise Ledger in `foreman/promises/` (date rules, word-for-word quote check, entity linking, parties, supersede, lifecycle open/at_risk/broken/kept) and `foreman/trust/citations.py` (all 9 source types; blocks and flags). Matches all 10 planted promises and their statuses at sim start; the planted paraphrase is rejected; the no-date promise scores 0.32 and needs a person. Wired into the engine: new inbound emails are scanned, promises are re-evaluated daily, `list_promises` is a T0 tool, and D-18's promise rules work (open promise moves the wait deadline; a promise that breaks after the wait started times it out). **P5.1 left:** the model-backed extractor; until P4, `RecordedExtractor` replays `data/project_alpha/recorded/promise_extractions.json`, a HAND-WRITTEN stand-in for model output (labelled as such). Scenarios opt in with `"promise_extractor": "recorded"`. 121 tests pass |
 | 2 Dec | P4 built (not yet run live) | **D-20: provider is xAI Grok** (`grok-4.7`, reasoning effort low) via the `openai` SDK's Responses API with strict JSON schemas; prices from docs.grok.com logged per call. `engine/llm.py` (call, validate, retry once, log tokens, latency and cost; never logs the key), `engine/context.py` (project snapshot of real IDs), `engine/agent.py` (intake, planner, replanner; every model step is checked: registered tools only, earlier dependencies only, every ID must exist; one retry with the errors, then refuse), `engine/report.py` (facts with sources and confidence; the model may only reword facts by ID; citation check last), `promises/extract.py` ModelExtractor (P5.1 done). `apply_plan_diff` in the engine. `uv run foreman-llm-check` does one live call. **Left:** a live run with a real key; P4.4 automatic replan triggers on events are wired in P7. 141 tests pass (all with a fake model) |
+| 2 Dec | Verification P0-P6 | Fresh clone of `main` (`0b0d236`): `uv sync --locked` OK, 141 tests pass, dataset check OK, scenarios S1, S1-escalate, S6, S7, S8 PASS, MCP server started the Claude Desktop way answers all 12 tools. **Not verified:** a live Grok call (no `.env` / `XAI_API_KEY` yet) |
+| 2 Dec | P7 built | MCP server on the real engine (same 12 tools and shapes; one call at a time under a lock because the SDK uses worker threads; restart-safe). Broken promise -> impact recorded and, for a RUNNING job that no longer watches it, a chase added (finished jobs report it instead). Incomplete documents -> `missing_input` plus a request for exactly what's missing. A complete document updates the submittal log (old values kept) and keeps the promise. Report adds price/schedule changes and clear escalation wording. Automatic replan hook on schedule/PO changes when the model is configured (P4.4). New scenarios S2, S3, S4, S5, S9, S11 and the Job A demo DEMO-A (5 late submittals, 7 emails, 2 escalations); S12 stays a unit test. `uv run foreman-demo` (offline) and `uv run foreman-timeline`. Clean copy of the committable files: lock-file install, 149 tests and the demo pass. **Left:** P7.6 plain-English Job A from Claude Desktop needs the Grok key; P7.8 fresh clone from GitHub after this is pushed, then tag `freeze` |

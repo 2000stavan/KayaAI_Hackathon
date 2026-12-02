@@ -36,7 +36,7 @@ from foreman.world.handlers import ToolInputError
 from foreman.world.loader import load_into_db, read_dataset
 from foreman.world.mail_service import ToolFailure
 
-TERMINAL = {"done", "cancelled", "unsupported", "failed"}
+TERMINAL = {"done", "cancelled", "unsupported", "failed", "missing_input"}  # missing_input: replaced by a request step
 ENDED_BADLY = {"cancelled", "unsupported", "failed"}
 
 
@@ -73,7 +73,7 @@ class Engine:
         if self.extractor is None:
             return []
         found = ledger.scan_mailbox(self.conn, self.extractor, self.today)
-        lifecycle.evaluate_all(self.conn, self.today)
+        self._evaluate_promises()
         return found
 
     # ------------------------------------------------------------------ setup
@@ -193,8 +193,11 @@ class Engine:
                 self.conn.execute("UPDATE actions SET status='rejected' WHERE step_id=? AND status='awaiting_approval'", (sid,))
                 cancelled.append({"step_id": sid, "reason": c.get("reason", "")})
             max_seq = self.conn.execute("SELECT MAX(seq) FROM steps WHERE job_id=?", (job_id,)).fetchone()[0]
-            added = [self._insert_step(job_id, job_n, max_seq + i, spec, plan_version=version)
-                     for i, spec in enumerate(add, start=1)]
+            added = []
+            for i, spec in enumerate(add, start=1):
+                # negative depends_on = relative to this new step (-1 = the step added just before it)
+                deps = [d if d > 0 else max_seq + i + d for d in spec.get("depends_on", [])]
+                added.append(self._insert_step(job_id, job_n, max_seq + i, {**spec, "depends_on": deps}, plan_version=version))
             if self._job_row(job_id)["status"] == "needs_human" and added:
                 self.conn.execute("UPDATE jobs SET status='active' WHERE job_id=?", (job_id,))
             self.conn.execute("UPDATE jobs SET plan_version=? WHERE job_id=?", (version, job_id))
@@ -503,15 +506,32 @@ class Engine:
                             "sources": [{"type": "email", "ref": m["message_id"]}]}
             return None
         if kind == "document_received":
-            for e in self.conn.execute("SELECT * FROM events WHERE kind='document_received' AND received_sim_date >= ?", (started,)):
-                if json.loads(e["data_json"]).get("entity_id") == entity:
-                    return {"event_id": e["event_id"]}
-            return None
+            incomplete = None
+            after = json.loads(step["inputs_json"]).get("after_event")
+            min_rowid = 0
+            if after:
+                r = self.conn.execute("SELECT rowid FROM events WHERE event_id=?", (after,)).fetchone()
+                min_rowid = r[0] if r else 0
+            for e in self.conn.execute("SELECT rowid, * FROM events WHERE kind='document_received' AND received_sim_date >= ? "
+                                       "AND rowid > ? ORDER BY rowid", (started, min_rowid)):
+                data = json.loads(e["data_json"])
+                if data.get("entity_id") != entity:
+                    continue
+                if data.get("missing_items"):
+                    incomplete = {"event_id": e["event_id"], "doc_type": data.get("doc_type"),
+                                  "missing_items": data["missing_items"]}
+                else:
+                    return {"event_id": e["event_id"], "doc_type": data.get("doc_type")}
+            return incomplete
         return None
 
     def _check_wait(self, step: sqlite3.Row) -> None:
         met = self._wait_met(step)
         step_id, job_id = step["step_id"], step["job_id"]
+        if met and met.get("missing_items"):
+            self._request_missing(step, met)
+            self.run_until_idle()
+            return
         if met:
             with tx(self.conn):
                 self._finish(step_id, met, sources=met.pop("sources", []))
@@ -590,6 +610,112 @@ class Engine:
                         f"No reply by {wait['deadline_sim_date']}: added chase round {next_round} (policy D-18).",
                         job_id=job_id, step_id=step_id, data=diff)
 
+    def _request_missing(self, wait_step: sqlite3.Row, met: dict[str, Any]) -> None:
+        """S5 / T1-09: a document arrived but is incomplete. Ask for exactly what's missing, then wait again."""
+        job_id, step_id = wait_step["job_id"], wait_step["step_id"]
+        cond = json.loads(wait_step["wait_json"])["condition"]
+        entity, vendor, items = cond.get("entity"), cond.get("vendor_id"), list(met["missing_items"])
+        missing = ", ".join(items)
+        job_n = int(job_id.split("-")[1])
+        with tx(self.conn):
+            self._set_status(step_id, "missing_input")
+            self.conn.execute("UPDATE steps SET result_json=? WHERE step_id=?", (json.dumps(met), step_id))
+            audit.write(self.conn, "step_finished", f"The {met.get('doc_type') or 'document'} for {entity} arrived "
+                        f"({met['event_id']}) but is missing: {missing}.", job_id=job_id, step_id=step_id,
+                        data={"flag": "missing_input", "missing_items": items})
+            if not vendor:
+                audit.write(self.conn, "step_blocked", f"Can't ask for the missing {missing}: no vendor on this wait.",
+                            job_id=job_id, step_id=step_id, data={"flag": "needs_human"})
+                return
+            job = self._job_row(job_id)
+            version = job["plan_version"] + 1
+            max_seq = self.conn.execute("SELECT MAX(seq) FROM steps WHERE job_id=?", (job_id,)).fetchone()[0]
+            ask = self._insert_step(job_id, job_n, max_seq + 1, {
+                "type": "act", "title": f"Ask {vendor} for the missing {missing} ({entity})", "tool": "send_email",
+                "inputs": {"to_vendor": vendor, "about": entity, "round": 1,
+                           "subject": f"{entity}: missing {missing}",
+                           "body": (f"Thank you for the {met.get('doc_type') or 'submission'} for {entity}. It is missing: "
+                                    f"{missing}. Please send exactly these so we can start the review.\n\nProject Alpha project team")},
+                "reason": f"{entity} arrived incomplete; asking for exactly what's missing ({missing}).",
+            }, plan_version=version)
+            new_wait = self._insert_step(job_id, job_n, max_seq + 2, {
+                "type": "wait", "title": f"Wait for the missing {missing} ({entity})",
+                # only documents that arrive AFTER this incomplete one count (else it would match itself again)
+                "inputs": {"round": 1, "after_event": met["event_id"]},
+                "depends_on": [max_seq + 1], "wait": {"condition": cond},
+            }, plan_version=version)
+            for r in self.conn.execute("SELECT step_id, depends_on_json FROM steps WHERE job_id=?", (job_id,)).fetchall():
+                deps = json.loads(r["depends_on_json"])
+                if step_id in deps and r["step_id"] != new_wait:
+                    self.conn.execute("UPDATE steps SET depends_on_json=? WHERE step_id=?",
+                                      (json.dumps([new_wait if d == step_id else d for d in deps]), r["step_id"]))
+            self.conn.execute("UPDATE jobs SET plan_version=? WHERE job_id=?", (version, job_id))
+            diff = {"plan_version_from": version - 1, "plan_version_to": version,
+                    "trigger": {"event_id": met["event_id"], "summary": f"{entity} incomplete: missing {missing}"},
+                    "add": [ask, new_wait], "cancel": [], "modify": [], "reason": "Missing input (T1-09)"}
+            self.conn.execute("INSERT INTO plan_revisions VALUES (?,?,?,?)", (job_id, version, json.dumps(diff), self.today))
+            audit.write(self.conn, "plan_revised", f"{entity} is incomplete: added a request for exactly the missing {missing}.",
+                        job_id=job_id, step_id=step_id, data=diff)
+
+    # ------------------------------------------------------------------ promises -> impact and follow-up (P7.2)
+
+    def _evaluate_promises(self) -> list[dict[str, Any]]:
+        changed = lifecycle.evaluate_all(self.conn, self.today)
+        for p in changed:
+            if p["status"] == "broken":
+                self._on_broken(p)
+        return changed
+
+    def _on_broken(self, p: dict[str, Any]) -> None:
+        """FR-14: a broken promise gets its schedule impact computed, and any running job that cares about it
+        gets a follow-up (unless a wait is already watching it; then D-18 times that wait out instead)."""
+        from foreman.calendar import working_days_between
+        from foreman.impact.graph import build_graph, node_for_entity
+        from foreman.impact.slip import analyze, record
+
+        eid = p["entity"]["id"]
+        if not eid:
+            return
+        late = max(1, working_days_between(p["due"]["latest"], self.today)) if p["due"] else 1
+        g = build_graph(self.conn)
+        if node_for_entity(g, eid):
+            res = analyze(g, eid, late, trigger={"type": "promise", "ref": p["promise_id"]}, soft=False)
+            if res:
+                worst = max(res, key=lambda r: (r["milestone_delay_days"]["likely"], -r["float_before_days"]))
+                stored = record(self.conn, [worst])[0]
+                with tx(self.conn):
+                    audit.write(self.conn, "impact_computed",
+                                f"{p['promise_id']} broke: {eid} is now at least {late} working day(s) past the promised "
+                                f"date. {worst['milestone']}: {worst['milestone_delay_days']['likely']} day(s) past target, "
+                                f"{worst['float_before_days']} day(s) of float before this slip ({stored['impact_id']}).",
+                                data={"promise_id": p["promise_id"], "impact_id": stored["impact_id"]})
+        vendor = p["promisor"]["id"] if p["promisor"]["kind"] == "vendor" else None
+        if not vendor:
+            return
+        for j in self.conn.execute("SELECT job_id FROM jobs WHERE status IN ('active','needs_human')").fetchall():
+            steps = self.steps_dicts(j[0])
+            about = [s for s in steps if eid in json.dumps(s["inputs"]) or (s.get("wait") and s["wait"]["condition"].get("entity") == eid)
+                     or (json.loads(self._step_row(s["step_id"])["wait_json"] or "{}").get("condition", {}).get("entity") == eid)]
+            if not about:
+                continue
+            if any(s["status"] not in TERMINAL for s in about):
+                continue   # something live already handles it (a wait, a pending chase, an approval)
+            rounds = [int(s["inputs"].get("round", 1)) for s in about if s["tool"] in handlers.SEND_TOOLS]
+            nxt = (max(rounds) + 1) if rounds else 1
+            if nxt > (policy.FOLLOW_UP_POLICY["reply_from"] or {}).get("max_rounds", 2):
+                with tx(self.conn):
+                    audit.write(self.conn, "step_blocked", f"{p['promise_id']} broke and {eid} has already been chased "
+                                f"{nxt - 1} time(s): needs a person (policy D-18).", job_id=j[0],
+                                data={"flag": "needs_human", "promise_id": p["promise_id"]})
+                continue
+            self.apply_plan_diff(j[0], cancel=[], add=[
+                {"type": "act", "title": f"Chase {vendor} about {eid} (round {nxt})", "tool": "send_email",
+                 "inputs": {"to_vendor": vendor, "about": eid, "round": nxt},
+                 "reason": f"{p['promise_id']} broke: \"{p['quote']}\"."},
+                {"type": "wait", "title": f"Wait for {vendor} about {eid} (round {nxt})", "inputs": {"round": nxt},
+                 "depends_on": [-1], "wait": {"condition": {"kind": "reply_from", "vendor_id": vendor, "entity": eid}}},
+            ], reason=f"{p['promise_id']} broke", trigger={"event_id": None, "summary": f"Promise {p['promise_id']} broke"})
+
     # ------------------------------------------------------------------ events and days
 
     def ingest_event(self, event: dict[str, Any]) -> bool:
@@ -608,7 +734,7 @@ class Engine:
             audit.write(self.conn, "event_received", summary, data={"event_id": event["event_id"], "kind": event["kind"]})
         if event["kind"] == "inbound_email" and self.extractor is not None:
             ledger.process_message(self.conn, event["data"]["message_id"], self.extractor, self.today)
-            lifecycle.evaluate_all(self.conn, self.today)
+            self._evaluate_promises()
         for hook in self.event_hooks:
             hook(self, event)
         return True
@@ -633,7 +759,20 @@ class Engine:
             self.conn.execute(f"UPDATE pos SET {data['field']}=? WHERE po_id=?", (data["new"], data["po_id"]))
             return f"PO change: {data['po_id']} {data['field']} {data.get('old')} -> {data['new']}"
         if kind == "document_received":
-            return f"Document received for {data.get('entity_id')}: {data.get('doc_type')}"
+            eid = data.get("entity_id")
+            if data.get("missing_items"):
+                return f"Document received for {eid} ({data.get('doc_type')}) but incomplete: missing {', '.join(data['missing_items'])}."
+            s = self.conn.execute("SELECT status, submitted_sim_date FROM submittals WHERE submittal_id=?", (eid,)).fetchone()
+            if s and s["status"] == "not_submitted":
+                # Update the submittal log as the vendor delivers (Job A). Reversible: the old values are in the audit data.
+                self.conn.execute("UPDATE submittals SET status='submitted', submitted_sim_date=? WHERE submittal_id=?",
+                                  (self.today, eid))
+                ev["data"] = {**data, "log_update": {"before": {"status": "not_submitted", "submitted_sim_date": s["submitted_sim_date"]},
+                                                     "after": {"status": "submitted", "submitted_sim_date": self.today}}}
+                self.conn.execute("UPDATE events SET data_json=? WHERE event_id=?", (json.dumps(ev["data"]), ev["event_id"]))
+                return (f"Document received for {eid} ({data.get('doc_type')}). Submittal log updated: status not_submitted -> "
+                        f"submitted, submitted {self.today} (old values kept in this event).")
+            return f"Document received for {eid}: {data.get('doc_type')}"
         if kind == "approver_unavailable":
             state_set(self.conn, "approver_unavailable_until", data.get("until_sim_date"))
             return f"Approver {data.get('approver', 'PM')} unavailable until {data.get('until_sim_date')}."
@@ -647,7 +786,7 @@ class Engine:
         """Everything due today: events, blocked retries, waits, runnable steps. Safe to re-run after a crash."""
         for ev in scheduled or []:
             self.ingest_event(ev)
-        lifecycle.evaluate_all(self.conn, self.today)   # promises can break or be kept today
+        self._evaluate_promises()   # promises can break or be kept today
         self._retry_blocked()
         for s in self.conn.execute("SELECT step_id FROM steps WHERE status='waiting'").fetchall():
             self._check_wait(self._step_row(s[0]))

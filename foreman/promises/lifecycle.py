@@ -30,7 +30,8 @@ def _kept(conn: sqlite3.Connection, p: dict[str, Any]) -> str | None:
         return f"{eid} is now {s['status'].replace('_', ' ')}"
     for e in conn.execute("SELECT event_id, data_json, received_sim_date FROM events WHERE kind='document_received' "
                           "AND received_sim_date >= ?", (made,)):
-        if json.loads(e["data_json"]).get("entity_id") == eid:
+        d = json.loads(e["data_json"])
+        if d.get("entity_id") == eid and not d.get("missing_items"):   # an incomplete document doesn't keep a promise
             return f"document for {eid} received ({e['event_id']})"
     return None
 

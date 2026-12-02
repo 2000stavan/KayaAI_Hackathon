@@ -1,9 +1,8 @@
-"""Schema-valid DUMMY payloads for the P1 MCP skeleton.
+"""Schema-valid SAMPLE payloads for the shared formats.
 
-Every MCP response built from here carries "dummy": true, so nothing placeholder is
-ever mistaken for a real result. IDs follow the Project Alpha conventions in
-docs/07-MOCK-DATA.md, but the dataset itself is built in P2. Replaced by real
-engine calls in P7 (output shapes stay the same).
+Used by tests (tests/test_skeleton.py) as known-good examples of every format in
+schemas/foreman.schema.json. Since P7 the MCP server runs on the real engine and no longer
+returns these; anything built from here is marked as dummy data.
 """
 
 from __future__ import annotations

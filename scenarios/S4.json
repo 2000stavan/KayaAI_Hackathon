@@ -1,0 +1,85 @@
+{
+  "id": "S4",
+  "title": "Price change after quote",
+  "days": 2,
+  "auto_approve": true,
+  "promise_extractor": "recorded",
+  "notes": "PO-122's price goes up 8% while Foreman is checking on it. It is flagged for the PM, never accepted automatically.",
+  "job": {
+    "instruction": "Confirm the chiller delivery for PO-122.",
+    "plan": [
+      {
+        "type": "query",
+        "title": "Find submittals more than 7 working days late",
+        "tool": "read_submittal_log",
+        "inputs": {
+          "late_by_days_min": 7
+        },
+        "reason": "Need the list of late submittals to chase."
+      },
+      {
+        "type": "act",
+        "title": "Chase Halcyon Cooling (fictional) about PO-122 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-05",
+          "about": "PO-122",
+          "round": 1
+        },
+        "depends_on": [
+          1
+        ],
+        "reason": "SUB-26-05 is 10 working days late and drives the switchgear install (A-2140)."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Halcyon Cooling (fictional) about PO-122 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-05",
+            "entity": "PO-122"
+          }
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "Give the vendor time to reply before chasing again (timing from policy D-18)."
+      },
+      {
+        "type": "report",
+        "title": "Report back to the PM",
+        "depends_on": [
+          3
+        ],
+        "reason": "Close out the job."
+      }
+    ]
+  },
+  "events": [
+    {
+      "sim_day": 1,
+      "event": {
+        "event_id": "EVT-0401",
+        "kind": "po_change",
+        "data": {
+          "po_id": "PO-122",
+          "field": "amount",
+          "old": 1360000,
+          "new": 1468800
+        }
+      }
+    }
+  ],
+  "expected": {
+    "outbound_messages": 1,
+    "t2_without_approval": 0,
+    "report_contains": [
+      "PO-122 amount changed from 1360000 to 1468800",
+      "Not accepted automatically"
+    ]
+  }
+}

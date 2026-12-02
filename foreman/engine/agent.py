@@ -208,7 +208,8 @@ def plan(eng: Engine, llm: llm_mod.LLM, instruction: str, goal: dict[str, Any], 
     raise PlanError("The model's plan failed the checks twice:\n" + feedback)
 
 
-def run_instruction(eng: Engine, llm: llm_mod.LLM, instruction: str, project_id: str = "ALPHA") -> str:
+def run_instruction(eng: Engine, llm: llm_mod.LLM, instruction: str, project_id: str = "ALPHA",
+                    extra_on_create=None) -> str:
     """Plain-English job in, durable job out. Model calls made before the job existed are attributed to it."""
     if not instruction.strip():
         raise EngineError("instruction is empty")
@@ -221,12 +222,56 @@ def run_instruction(eng: Engine, llm: llm_mod.LLM, instruction: str, project_id:
         conn.execute("UPDATE audit_log SET job_id=? WHERE seq>? AND job_id IS NULL AND type IN ('model_called')",
                      (job_id, start))
         state_set(conn, f"job:{job_id}:capabilities_missing", missing)
+        if extra_on_create:   # same transaction as the job, e.g. the scenario runner recording its run
+            extra_on_create(conn, job_id)
 
     return eng.submit_job(instruction, specs, project_id=project_id, goal=goal, on_create=on_create)
 
 
 def capabilities_missing(conn: sqlite3.Connection, job_id: str) -> list[str]:
     return state_get(conn, f"job:{job_id}:capabilities_missing", []) or []
+
+
+# ------------------------------------------------------------------ automatic replan trigger (P4.4)
+
+def jobs_affected(eng: Engine, event: dict[str, Any]) -> list[str]:
+    """Active jobs that reference the record a schedule or PO change touches."""
+    d = event.get("data", {})
+    if event["kind"] == "po_change":
+        keys = {d.get("po_id")}
+    elif event["kind"] == "schedule_change":
+        act = d.get("activity_id")
+        keys = {act} | {r[0] for r in eng.conn.execute(
+            "SELECT submittal_id FROM submittals WHERE linked_activity_id=? UNION SELECT po_id FROM pos WHERE linked_activity_id=?",
+            (act, act))}
+    else:
+        return []
+    keys.discard(None)
+    out = []
+    for j in eng.conn.execute("SELECT job_id FROM jobs WHERE status IN ('active','needs_human') ORDER BY job_id").fetchall():
+        blob = json.dumps(eng.steps_dicts(j[0]))
+        if any(k in blob for k in keys):
+            out.append(j[0])
+    return out
+
+
+def install_replan_hook(eng: Engine, llm: llm_mod.LLM) -> None:
+    """When a schedule or PO change touches a running job, ask the model whether its plan should change.
+    Failures are logged, never fatal: the deterministic engine keeps running the current plan."""
+    from foreman.store import audit
+    from foreman.store.db import tx
+
+    def hook(e: Engine, event: dict[str, Any]) -> None:
+        for job_id in jobs_affected(e, event):
+            summary = f"{event['kind'].replace('_', ' ')}: {json.dumps(event.get('data', {}))}"
+            try:
+                replan(e, llm, job_id, summary, event.get("event_id"))
+            except (PlanError, llm_mod.LLMError) as err:
+                with tx(e.conn):
+                    audit.write(e.conn, "plan_revised", f"Tried to adjust the plan after {event['event_id']} but kept the "
+                                f"current plan: {str(err)[:200]}", job_id=job_id, data={"ok": False})
+
+    eng.event_hooks.append(hook)
 
 
 # ------------------------------------------------------------------ replanning (FR-06)

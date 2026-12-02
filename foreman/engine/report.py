@@ -67,7 +67,8 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
             add("done", f"Issued a purchase order to {payload.get('vendor_id')} ({a['external_ref']}) after approval.",
                 [{"type": "vendor", "ref": payload["vendor_id"]}] if payload.get("vendor_id") else [])
             continue
-        add("done", f"Sent {a['action_type'].replace('_', ' ')} to {', '.join(payload.get('to', []))} "
+        kind = {"send_email": "an email", "notify_external": "a notification"}.get(a["action_type"], a["action_type"])
+        add("done", f"Sent {kind} to {', '.join(payload.get('to', []))} "
                     f"(\"{payload.get('subject', '')}\", {a['external_ref']}) after approval.",
             [{"type": "email", "ref": a["external_ref"]}] if a["external_ref"] else [])
     for apr in eng.approvals_dicts(job_id):
@@ -80,8 +81,21 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
                            f"until {s['wait']['deadline_sim_date']}, then {s['wait']['on_timeout']['action'].replace('_', ' ')} (policy D-18).",
                 [{"type": "vendor", "ref": c["vendor_id"]}] if c.get("vendor_id") else [])
         elif st == "blocked":
-            meta_reason = (s.get("result") or {}).get("error") or "it was escalated or a tool kept failing"
-            add("needs_human", f"Step {s['step_id']} ({s['title']}) is blocked and needs you: {meta_reason}.", s["sources"])
+            meta = json.loads(eng._step_row(s["step_id"])["meta_json"] or "{}")
+            if meta.get("escalated"):
+                c = (s.get("wait") or {}).get("condition", {})
+                why = (f"no reply from {c.get('vendor_id')} about {c.get('entity')} after "
+                       f"{(s.get('wait') or {}).get('on_timeout', {}).get('escalate_after_round', 2)} chases, so it was escalated "
+                       "to you and no more emails will go out automatically (policy D-18)")
+            elif meta.get("retry_on"):
+                why = f"the tool kept failing; Foreman will retry on {meta['retry_on']}"
+            elif meta.get("needs_human"):
+                why = "the tool still failed after the retry on the next working day"
+            else:
+                why = (s.get("result") or {}).get("error") or "it can't continue without you"
+            add("needs_human", f"{s['title']} is blocked and needs you: {why}.",
+                s["sources"] or ([{"type": "vendor", "ref": (s.get('wait') or {}).get('condition', {}).get('vendor_id')}]
+                                 if (s.get('wait') or {}).get('condition', {}).get('vendor_id') else []))
         elif st == "failed":
             add("needs_human", f"Step {s['step_id']} ({s['title']}) failed: {(s.get('result') or {}).get('error', 'unknown error')}.", [])
         elif st == "unsupported":
@@ -101,6 +115,30 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
             add(cat, f"{p['promisor']['name']} promised \"{p['quote']}\" ({when}); it is {p['status'].replace('_', ' ')} ({p['promise_id']}).",
                 p["sources"] + [{"type": "promise", "ref": p["promise_id"]}], p["confidence"])
 
+    # Changes to the job's records while it ran (price changes, schedule changes, incomplete documents).
+    installs = {r[0] for e in ents for r in conn.execute(
+        "SELECT linked_activity_id FROM submittals WHERE submittal_id=? UNION SELECT linked_activity_id FROM pos WHERE po_id=?", (e, e))}
+    created = eng.job_dict(job_id)["created_sim_date"]
+    for ev in conn.execute("SELECT * FROM events WHERE received_sim_date >= ? ORDER BY rowid", (created,)):
+        d = json.loads(ev["data_json"])
+        if ev["kind"] == "po_change" and d.get("po_id") in ents:
+            add("needs_human", f"{d['po_id']} {d['field'].replace('_', ' ')} changed from {d.get('old')} to {d.get('new')} "
+                               f"({ev['event_id']}, {ev['received_sim_date']}). Not accepted automatically: please review.",
+                [{"type": "po", "ref": d["po_id"], "locator": {"field": d["field"]}}])
+        elif ev["kind"] == "schedule_change" and d.get("activity_id") in installs:
+            add("at_risk", f"Schedule change on {d['activity_id']}: duration {d.get('old')} -> {d.get('new')} working days "
+                           f"({d.get('reason') or 'no reason given'}; {ev['event_id']}).",
+                [{"type": "activity", "ref": d["activity_id"]}])
+        elif ev["kind"] == "document_received" and d.get("entity_id") in ents and d.get("log_update"):
+            add("done", f"{d['entity_id']} received ({d.get('doc_type')}, {ev['event_id']}): submittal log updated from "
+                        f"{d['log_update']['before']['status']} to {d['log_update']['after']['status']} on "
+                        f"{d['log_update']['after']['submitted_sim_date']}.",
+                [{"type": "submittal", "ref": d["entity_id"], "locator": {"field": "status"}}])
+        elif ev["kind"] == "document_received" and d.get("entity_id") in ents and d.get("missing_items"):
+            add("needs_human", f"{d['entity_id']} arrived incomplete ({ev['event_id']}): missing {', '.join(d['missing_items'])}.",
+                [{"type": "submittal", "ref": d["entity_id"]}] if conn.execute(
+                    "SELECT 1 FROM submittals WHERE submittal_id=?", (d["entity_id"],)).fetchone() else [])
+
     # Schedule risk: float before each milestone target for the job's submittals and POs (no slip assumed).
     g = build_graph(conn)
     risks = []
@@ -116,8 +154,10 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
         for i, r in enumerate(stored, start=1):
             crit = "is on the critical path to" if r["on_critical_path"] else "feeds"
             cat = "at_risk" if r["on_critical_path"] or r["float_before_days"] <= 5 else "info"
-            add(cat, f"Schedule risk #{i}: {r['trigger']['ref']} {crit} {r['milestone']}, with {r['float_before_days']} working "
-                     f"day(s) of float before the target ({r['impact_id']}); any further slip beyond that delays the milestone.",
+            fl = r["float_before_days"]
+            margin = (f"with {fl} working day(s) of float before the target; any further slip beyond that delays the milestone"
+                      if fl >= 0 else f"and is already {-fl} working day(s) behind the target")
+            add(cat, f"Schedule risk #{i}: {r['trigger']['ref']} {crit} {r['milestone']}, {margin} ({r['impact_id']}).",
                 r["sources"], r["confidence"])
     return out
 

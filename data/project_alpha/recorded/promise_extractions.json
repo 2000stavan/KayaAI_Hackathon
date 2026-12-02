@@ -1,34 +1,121 @@
 {
-  "_notice": "HAND-WRITTEN STAND-IN FOR MODEL OUTPUT. Written by the team to test the Promise Ledger without API calls (P5). It is NOT a recording of a real model run. It includes one deliberate paraphrase (MSG-0004) that the word-for-word check must reject. Replaced by real model extraction in P4.",
+  "_notice": "HAND-WRITTEN STAND-IN FOR MODEL OUTPUT. Written by the team to test the Promise Ledger without API calls (P5). It is NOT a recording of a real model run. It includes one deliberate paraphrase (MSG-0004) that the word-for-word check must reject. Also includes stand-in extractions for scenario emails (MSG-1100 and up). With XAI_API_KEY set, the model extracts instead.",
   "messages": {
     "MSG-0002": [
-      {"quote": "We'll get the revised drawings over by end of next week", "promisor_hint": "Dana Whitfield, Kestrel", "promisee_hint": "Sam Rivera", "deliverable": "Revised switchgear shop drawings", "due_text": "by end of next week", "entity_hint": null}
+      {
+        "quote": "We'll get the revised drawings over by end of next week",
+        "promisor_hint": "Dana Whitfield, Kestrel",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Revised switchgear shop drawings",
+        "due_text": "by end of next week",
+        "entity_hint": null
+      }
     ],
     "MSG-0004": [
-      {"quote": "we will have the revised shop drawings to you by Friday", "promisor_hint": "Skyler Grant, Kestrel", "promisee_hint": "Sam Rivera", "deliverable": "Revised switchgear shop drawings", "due_text": "by Friday", "entity_hint": "SUB-26-05"},
-      {"quote": "we'll send the revised drawings on Friday for sure", "promisor_hint": "Skyler Grant, Kestrel", "promisee_hint": "Sam Rivera", "deliverable": "Revised switchgear shop drawings", "due_text": "on Friday", "entity_hint": "SUB-26-05"}
+      {
+        "quote": "we will have the revised shop drawings to you by Friday",
+        "promisor_hint": "Skyler Grant, Kestrel",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Revised switchgear shop drawings",
+        "due_text": "by Friday",
+        "entity_hint": "SUB-26-05"
+      },
+      {
+        "quote": "we'll send the revised drawings on Friday for sure",
+        "promisor_hint": "Skyler Grant, Kestrel",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Revised switchgear shop drawings",
+        "due_text": "on Friday",
+        "entity_hint": "SUB-26-05"
+      }
     ],
     "MSG-0006": [
-      {"quote": "expect it end of month", "promisor_hint": "Morgan Achebe, Bluefin", "promisee_hint": "Jordan Lee", "deliverable": "Standby generator submittal package", "due_text": "end of month", "entity_hint": null}
+      {
+        "quote": "expect it end of month",
+        "promisor_hint": "Morgan Achebe, Bluefin",
+        "promisee_hint": "Jordan Lee",
+        "deliverable": "Standby generator submittal package",
+        "due_text": "end of month",
+        "entity_hint": null
+      }
     ],
     "MSG-0010": [
-      {"quote": "we can send the cut sheets in 2 weeks", "promisor_hint": "Quinn Foster, Driftwood", "promisee_hint": "Jordan Lee", "deliverable": "Lighting fixture cut sheets", "due_text": "in 2 weeks", "entity_hint": "SUB-26-09"}
+      {
+        "quote": "we can send the cut sheets in 2 weeks",
+        "promisor_hint": "Quinn Foster, Driftwood",
+        "promisee_hint": "Jordan Lee",
+        "deliverable": "Lighting fixture cut sheets",
+        "due_text": "in 2 weeks",
+        "entity_hint": "SUB-26-09"
+      }
     ],
     "MSG-0011": [
-      {"quote": "fire alarm submittal is going out early next week", "promisor_hint": "Reese Novak, Ironbark", "promisee_hint": "Jordan Lee", "deliverable": "Fire alarm submittal", "due_text": "early next week", "entity_hint": "SUB-28-01"}
+      {
+        "quote": "fire alarm submittal is going out early next week",
+        "promisor_hint": "Reese Novak, Ironbark",
+        "promisee_hint": "Jordan Lee",
+        "deliverable": "Fire alarm submittal",
+        "due_text": "early next week",
+        "entity_hint": "SUB-28-01"
+      }
     ],
     "MSG-0012": [
-      {"quote": "Confirming both air-cooled chillers on PO-122 are on track for delivery to site on March 18", "promisor_hint": "Jamie Ortiz, Halcyon", "promisee_hint": "Sam Rivera", "deliverable": "Delivery of two air-cooled chillers", "due_text": "on March 18", "entity_hint": "PO-122"},
-      {"quote": "I'll also chase the computer room AC unit submittal internally and get back to you", "promisor_hint": "Jamie Ortiz, Halcyon", "promisee_hint": "Sam Rivera", "deliverable": "Status of the computer room AC unit submittal", "due_text": "", "entity_hint": "SUB-23-02"}
+      {
+        "quote": "Confirming both air-cooled chillers on PO-122 are on track for delivery to site on March 18",
+        "promisor_hint": "Jamie Ortiz, Halcyon",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Delivery of two air-cooled chillers",
+        "due_text": "on March 18",
+        "entity_hint": "PO-122"
+      },
+      {
+        "quote": "I'll also chase the computer room AC unit submittal internally and get back to you",
+        "promisor_hint": "Jamie Ortiz, Halcyon",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Status of the computer room AC unit submittal",
+        "due_text": "",
+        "entity_hint": "SUB-23-02"
+      }
     ],
     "MSG-0014": [
-      {"quote": "I'll get you an updated switchgear install date by next Tuesday", "promisor_hint": "Sam Rivera (us)", "promisee_hint": "Casey Morgan", "deliverable": "Updated switchgear install date", "due_text": "by next Tuesday", "entity_hint": "A-2140"}
+      {
+        "quote": "I'll get you an updated switchgear install date by next Tuesday",
+        "promisor_hint": "Sam Rivera (us)",
+        "promisee_hint": "Casey Morgan",
+        "deliverable": "Updated switchgear install date",
+        "due_text": "by next Tuesday",
+        "entity_hint": "A-2140"
+      }
     ],
     "MSG-0015": [
-      {"quote": "the UPS modules for PO-121 remain on schedule for April 19 delivery", "promisor_hint": "Avery Kim, Corvid", "promisee_hint": "Sam Rivera", "deliverable": "UPS module delivery", "due_text": "April 19", "entity_hint": "PO-121"}
+      {
+        "quote": "the UPS modules for PO-121 remain on schedule for April 19 delivery",
+        "promisor_hint": "Avery Kim, Corvid",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "UPS module delivery",
+        "due_text": "April 19",
+        "entity_hint": "PO-121"
+      }
     ],
     "MSG-0016": [
-      {"quote": "Delivery remains March 4.", "promisor_hint": "Taylor Brooks, Ardent", "promisee_hint": "Sam Rivera", "deliverable": "Transformer delivery", "due_text": "March 4", "entity_hint": "PO-119"}
+      {
+        "quote": "Delivery remains March 4.",
+        "promisor_hint": "Taylor Brooks, Ardent",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Transformer delivery",
+        "due_text": "March 4",
+        "entity_hint": "PO-119"
+      }
+    ],
+    "MSG-1101": [
+      {
+        "quote": "We'll get the revised drawings to you early next week",
+        "promisor_hint": "Skyler Grant, Kestrel",
+        "promisee_hint": "Sam Rivera",
+        "deliverable": "Revised switchgear shop drawings",
+        "due_text": "early next week",
+        "entity_hint": "SUB-26-05"
+      }
     ]
   }
 }

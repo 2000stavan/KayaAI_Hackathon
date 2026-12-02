@@ -18,6 +18,8 @@ foreman-mcp = "foreman.mcp_server:main"
 foreman-load = "foreman.world.loader:main"
 foreman-run = "foreman.sim.runner:main"
 foreman-llm-check = "foreman.engine.llm_check:main"
+foreman-timeline = "foreman.sim.timeline:main"
+foreman-demo = "foreman.sim.demo:main"
 
 [build-system]
 requires = ["hatchling"]

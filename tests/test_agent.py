@@ -198,7 +198,7 @@ def test_report_without_model(eng) -> None:
     rep = build_report(eng, job)
     assert schemas.errors("Report", rep) == []
     texts = [l["text"] for l in rep["lines"]]
-    assert any(t.startswith("Sent send email to dana.whitfield@kestrel.example.com") for t in texts)
+    assert any(t.startswith("Sent an email to dana.whitfield@kestrel.example.com") for t in texts)
     assert any("we will have the revised shop drawings to you by Friday" in t and "broken" in t for t in texts)
     risks = [t for t in texts if t.startswith("Schedule risk")]
     assert risks[0].startswith("Schedule risk #1: SUB-26-05 is on the critical path")

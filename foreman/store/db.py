@@ -68,8 +68,10 @@ CREATE TABLE IF NOT EXISTS sim_state (key TEXT PRIMARY KEY, value_json TEXT NOT 
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
-    """Open the database in autocommit mode; transactions are explicit via tx()."""
-    conn = sqlite3.connect(str(path), isolation_level=None, timeout=30)
+    """Open the database in autocommit mode; transactions are explicit via tx().
+    check_same_thread=False: the MCP SDK runs tool calls on worker threads. Callers that share one
+    connection across threads must serialise access (the MCP server holds a lock per call)."""
+    conn = sqlite3.connect(str(path), isolation_level=None, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode=WAL")

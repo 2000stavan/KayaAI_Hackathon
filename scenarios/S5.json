@@ -1,0 +1,101 @@
+{
+  "id": "S5",
+  "title": "Missing document",
+  "days": 4,
+  "auto_approve": true,
+  "promise_extractor": "recorded",
+  "notes": "The drawings arrive without the bus bracing calculation. Foreman asks for exactly that, then waits again.",
+  "job": {
+    "instruction": "Get the switchgear drawings in.",
+    "plan": [
+      {
+        "type": "query",
+        "title": "Find submittals more than 7 working days late",
+        "tool": "read_submittal_log",
+        "inputs": {
+          "late_by_days_min": 7
+        },
+        "reason": "Need the list of late submittals to chase."
+      },
+      {
+        "type": "act",
+        "title": "Chase Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-07",
+          "about": "SUB-26-05",
+          "round": 1
+        },
+        "depends_on": [
+          1
+        ],
+        "reason": "SUB-26-05 is 10 working days late and drives the switchgear install (A-2140)."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "wait": {
+          "condition": {
+            "kind": "document_received",
+            "vendor_id": "VEN-07",
+            "entity": "SUB-26-05"
+          }
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "Give the vendor time to reply before chasing again (timing from policy D-18)."
+      },
+      {
+        "type": "report",
+        "title": "Report back to the PM",
+        "depends_on": [
+          3
+        ],
+        "reason": "Close out the job."
+      }
+    ]
+  },
+  "events": [
+    {
+      "sim_day": 1,
+      "event": {
+        "event_id": "EVT-0501",
+        "kind": "document_received",
+        "data": {
+          "entity_id": "SUB-26-05",
+          "doc_type": "shop_drawings",
+          "missing_items": [
+            "bus bracing calculation"
+          ]
+        }
+      }
+    },
+    {
+      "sim_day": 3,
+      "event": {
+        "event_id": "EVT-0502",
+        "kind": "document_received",
+        "data": {
+          "entity_id": "SUB-26-05",
+          "doc_type": "bus bracing calculation"
+        }
+      }
+    }
+  ],
+  "expected": {
+    "job_status": "done",
+    "outbound_messages": 2,
+    "duplicate_external_actions": 0,
+    "report_contains": [
+      "arrived incomplete",
+      "missing bus bracing calculation"
+    ],
+    "audit_types_include": [
+      "plan_revised"
+    ]
+  }
+}

@@ -70,7 +70,13 @@ def run(scenario: dict[str, Any], db: Path | str, *, fresh: bool = False) -> dic
                 ev = {**e["event"], "sim_day": e["sim_day"]}
                 conn.execute("INSERT INTO scheduled_events (scenario_id, sim_day, event_id, event_json) VALUES (?,?,?,?)",
                              (sid, e["sim_day"], ev["event_id"], json.dumps(ev)))
-        job_id = eng.submit_job(scenario["job"]["instruction"], scenario["job"]["plan"], on_create=record)
+        plan = scenario["job"].get("plan")
+        if plan:
+            job_id = eng.submit_job(scenario["job"]["instruction"], plan, on_create=record)
+        else:  # plan with the model (needs XAI_API_KEY)
+            from foreman.engine import agent, llm as llm_mod
+            llm = llm_mod.make_llm()
+            job_id = agent.run_instruction(eng, llm, scenario["job"]["instruction"], extra_on_create=record)
     else:
         job_id = run_row[0]
 
@@ -118,6 +124,16 @@ def scorecard(eng: Engine, job_id: str, scenario: dict[str, Any] | None = None) 
         "audit_types": sorted(set(types)),
         "steps": {s["step_id"]: s["status"] for s in eng.steps_dicts(job_id)},
     }
+    from foreman.engine.report import build_report
+    from foreman.promises.ledger import list_promises
+
+    report = build_report(eng, job_id)
+    card["report_lines"] = [l["text"] for l in report["lines"]]
+    card["outbound"] = [{"date": m["sim_date"], "to": json.loads(m["to_json"]), "subject": m["subject"]} for m in c.execute(
+        "SELECT sim_date, to_json, subject FROM mail_messages WHERE direction='out' AND action_key IS NOT NULL ORDER BY sim_date, message_id")]
+    card["promise_status_counts"] = {}
+    for p in list_promises(c):
+        card["promise_status_counts"][p["status"]] = card["promise_status_counts"].get(p["status"], 0) + 1
     expected = (scenario or {}).get("expected", {})
     failures = []
     for k, v in expected.items():
@@ -125,6 +141,22 @@ def scorecard(eng: Engine, job_id: str, scenario: dict[str, Any] | None = None) 
             missing = [t for t in v if t not in card["audit_types"]]
             if missing:
                 failures.append(f"audit_types missing {missing}")
+        elif k == "report_contains":
+            for s in v:
+                if not any(s in line for line in card["report_lines"]):
+                    failures.append(f"no report line contains {s!r}")
+        elif k == "outbound_to_include":
+            sent_to = {a for m in card["outbound"] for a in m["to"]}
+            if not set(v) <= sent_to:
+                failures.append(f"expected emails to {sorted(set(v) - sent_to)}, sent to {sorted(sent_to)}")
+        elif k == "first_outbound_date":
+            got = card["outbound"][0]["date"] if card["outbound"] else None
+            if got != v:
+                failures.append(f"first email sent {got}, expected {v}")
+        elif k == "promise_status_counts_include":
+            for st, n in v.items():
+                if card["promise_status_counts"].get(st, 0) != n:
+                    failures.append(f"promises {st}: expected {n}, got {card['promise_status_counts'].get(st, 0)}")
         elif card.get(k) != v:
             failures.append(f"{k}: expected {v!r}, got {card.get(k)!r}")
     card["passed"] = not failures

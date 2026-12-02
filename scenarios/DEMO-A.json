@@ -1,0 +1,299 @@
+{
+  "id": "DEMO-A",
+  "title": "Job A: chase every late submittal",
+  "days": 8,
+  "auto_approve": true,
+  "promise_extractor": "recorded",
+  "notes": "The Job A demo. Five late submittals are chased (Halcyon's goes to the out-of-office delegate). Kestrel replies with a soft promise, Driftwood and Ironbark reply and their documents arrive (their promises are kept), Bluefin and Halcyon never answer: D-18 sends round 2 on day 3 and escalates them to the PM on day 8. Runs offline with a scripted plan; with XAI_API_KEY set, `foreman-demo --live` lets Grok plan it from the instruction instead.",
+  "job": {
+    "instruction": "Chase every submittal more than a week late, update the log as vendors reply, and tell me which ones put the schedule at risk.",
+    "plan": [
+      {
+        "type": "query",
+        "title": "Find submittals more than 7 working days late",
+        "tool": "read_submittal_log",
+        "inputs": {
+          "late_by_days_min": 7
+        },
+        "reason": "Start from the submittal log, not from memory."
+      },
+      {
+        "type": "analyze",
+        "title": "Rank the late submittals by schedule impact",
+        "tool": "compute_impact",
+        "inputs": {
+          "entity_ids": [
+            "SUB-26-05",
+            "SUB-26-07",
+            "SUB-26-09",
+            "SUB-23-02",
+            "SUB-28-01"
+          ]
+        },
+        "depends_on": [
+          1
+        ],
+        "reason": "Chase what threatens the milestones first; say which ones put the schedule at risk."
+      },
+      {
+        "type": "act",
+        "title": "Chase Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-07",
+          "about": "SUB-26-05",
+          "round": 1
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "SUB-26-05 is more than 7 working days late."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Kestrel Switchgear (fictional) about SUB-26-05 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "depends_on": [
+          3
+        ],
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-07",
+            "entity": "SUB-26-05"
+          }
+        },
+        "reason": "Timing comes from the follow-up policy (D-18)."
+      },
+      {
+        "type": "act",
+        "title": "Chase Bluefin Power Systems (fictional) about SUB-26-07 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-02",
+          "about": "SUB-26-07",
+          "round": 1
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "SUB-26-07 is more than 7 working days late."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Bluefin Power Systems (fictional) about SUB-26-07 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "depends_on": [
+          5
+        ],
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-02",
+            "entity": "SUB-26-07"
+          }
+        },
+        "reason": "Timing comes from the follow-up policy (D-18)."
+      },
+      {
+        "type": "act",
+        "title": "Chase Driftwood Lighting Supply (fictional) about SUB-26-09 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-04",
+          "about": "SUB-26-09",
+          "round": 1
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "SUB-26-09 is more than 7 working days late."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Driftwood Lighting Supply (fictional) about SUB-26-09 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "depends_on": [
+          7
+        ],
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-04",
+            "entity": "SUB-26-09"
+          }
+        },
+        "reason": "Timing comes from the follow-up policy (D-18)."
+      },
+      {
+        "type": "act",
+        "title": "Chase Halcyon Cooling (fictional) about SUB-23-02 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-05",
+          "about": "SUB-23-02",
+          "round": 1
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "SUB-23-02 is more than 7 working days late."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Halcyon Cooling (fictional) about SUB-23-02 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "depends_on": [
+          9
+        ],
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-05",
+            "entity": "SUB-23-02"
+          }
+        },
+        "reason": "Timing comes from the follow-up policy (D-18)."
+      },
+      {
+        "type": "act",
+        "title": "Chase Ironbark Electrical (fictional) about SUB-28-01 (round 1)",
+        "tool": "send_email",
+        "inputs": {
+          "to_vendor": "VEN-06",
+          "about": "SUB-28-01",
+          "round": 1
+        },
+        "depends_on": [
+          2
+        ],
+        "reason": "SUB-28-01 is more than 7 working days late."
+      },
+      {
+        "type": "wait",
+        "title": "Wait for Ironbark Electrical (fictional) about SUB-28-01 (round 1)",
+        "inputs": {
+          "round": 1
+        },
+        "depends_on": [
+          11
+        ],
+        "wait": {
+          "condition": {
+            "kind": "reply_from",
+            "vendor_id": "VEN-06",
+            "entity": "SUB-28-01"
+          }
+        },
+        "reason": "Timing comes from the follow-up policy (D-18)."
+      },
+      {
+        "type": "report",
+        "title": "Report to the PM: which late submittals put the schedule at risk",
+        "depends_on": [
+          4,
+          6,
+          8,
+          10,
+          12
+        ],
+        "reason": "Close out the job."
+      }
+    ]
+  },
+  "events": [
+    {
+      "sim_day": 1,
+      "event": {
+        "event_id": "EVT-D001",
+        "kind": "inbound_email",
+        "data": {
+          "message_id": "MSG-1101",
+          "from": "skyler.grant@kestrel.example.com",
+          "to": [
+            "sam.rivera@alpha-gc.example.com"
+          ],
+          "subject": "RE: SUB-26-05: follow-up",
+          "body": "Sam - sorry. We'll get the revised drawings to you early next week, once bracing is confirmed."
+        }
+      }
+    },
+    {
+      "sim_day": 2,
+      "event": {
+        "event_id": "EVT-D002",
+        "kind": "inbound_email",
+        "data": {
+          "message_id": "MSG-1102",
+          "from": "quinn.foster@driftwood.example.com",
+          "to": [
+            "sam.rivera@alpha-gc.example.com"
+          ],
+          "subject": "RE: SUB-26-09: follow-up",
+          "body": "Hi, the SUB-26-09 cut sheets are attached. The driver substitution is confirmed."
+        }
+      }
+    },
+    {
+      "sim_day": 2,
+      "event": {
+        "event_id": "EVT-D003",
+        "kind": "inbound_email",
+        "data": {
+          "message_id": "MSG-1103",
+          "from": "reese.novak@ironbark.example.com",
+          "to": [
+            "sam.rivera@alpha-gc.example.com"
+          ],
+          "subject": "RE: SUB-28-01: follow-up",
+          "body": "SUB-28-01 fire alarm submittal went in through the portal this morning."
+        }
+      }
+    },
+    {
+      "sim_day": 2,
+      "event": {
+        "event_id": "EVT-D004",
+        "kind": "document_received",
+        "data": {
+          "entity_id": "SUB-26-09",
+          "doc_type": "lighting cut sheets",
+          "message_id": "MSG-1102"
+        }
+      }
+    },
+    {
+      "sim_day": 2,
+      "event": {
+        "event_id": "EVT-D005",
+        "kind": "document_received",
+        "data": {
+          "entity_id": "SUB-28-01",
+          "doc_type": "fire alarm submittal (portal upload)"
+        }
+      }
+    }
+  ],
+  "expected": {
+    "job_status": "needs_human",
+    "outbound_messages": 7,
+    "duplicate_external_actions": 0,
+    "t2_without_approval": 0,
+    "follow_ups_added": 2,
+    "escalations": 2,
+    "outbound_to_include": [
+      "jamie.ortiz@halcyon.example.com"
+    ],
+    "report_contains": [
+      "Schedule risk #1: SUB-26-05 is on the critical path"
+    ]
+  }
+}
