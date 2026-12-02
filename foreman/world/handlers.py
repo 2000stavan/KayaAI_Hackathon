@@ -6,8 +6,8 @@
 - T2 tools: never run here directly. `build_payload` drafts what WOULD be sent; the executor
   sends it through the mail service only after human approval.
 
-Tools that later phases provide (list_promises: P5, compute_impact: P6, lead_time_specialist:
-P8) are simply not registered yet, so a step using them ends `unsupported` instead of faking it.
+Tools that later phases provide (list_promises: P5, lead_time_specialist: P8) are simply not
+registered yet, so a step using them ends `unsupported` instead of faking it.
 """
 
 from __future__ import annotations
@@ -198,9 +198,20 @@ def build_payload(conn: sqlite3.Connection, tool: str, inputs: dict[str, Any], t
     return payload
 
 
+def compute_impact(conn, inputs, today):
+    """Impact Graph (P6): deterministic critical-path maths. See foreman/impact/slip.py."""
+    from foreman.impact.slip import ImpactInputError, compute_impact_tool
+
+    try:
+        return compute_impact_tool(conn, inputs, today)
+    except ImpactInputError as e:
+        raise ToolInputError(str(e)) from e
+
+
 READ_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
     "read_submittal_log": read_submittal_log, "read_mailbox": read_mailbox, "read_schedule": read_schedule,
     "read_pos": read_pos, "read_vendors": read_vendors, "read_spec_index": read_spec_index,
+    "compute_impact": compute_impact,
 }
 WRITE_TOOLS: dict[str, Callable[..., dict[str, Any]]] = {
     "update_log_field": update_log_field, "add_internal_note": add_internal_note, "create_draft": create_draft,

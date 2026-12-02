@@ -159,8 +159,8 @@ def test_low_confidence_write_needs_approval(tmp_path) -> None:
 
 def test_tool_not_built_yet_is_unsupported_not_faked(tmp_path) -> None:
     eng = _engine(tmp_path)
-    job = eng.submit_job("impact", [{"type": "analyze", "title": "Impact", "tool": "compute_impact",
-                                      "inputs": {"entity_id": "SUB-26-05"}}])
+    job = eng.submit_job("promises", [{"type": "query", "title": "Promises", "tool": "list_promises",
+                                        "inputs": {"entity_id": "SUB-26-05"}}])  # P5 builds this tool
     assert eng.steps_dicts(job)[0]["status"] == "unsupported"
 
 

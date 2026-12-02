@@ -98,18 +98,18 @@
 - [ ] P5.4 Entity link (explicit ID → keyword match → flag)
 - [ ] P5.5 `promises/lifecycle.py`: open / kept / at_risk / broken / superseded / cancelled on tick and message; broken → follow-up step and impact run
 - [ ] P5.6 `trust/citations.py`: checker for all 9 source types (05 §7); blocks with `Flag citation_blocked`
-- [ ] P5.7 `trust/confidence.py`: product of factors (promise, impact, step), minimum for report lines; bands; `basis[]`
+- [~] P5.7 `trust/confidence.py`: product of factors (promise, impact, step), minimum for report lines; bands; `basis[]`
 - [ ] P5.8 Tests: date table, quote check, every citation type valid and invalid, S12 negative test, confidence maths
 
 **Done when:** planted promises are extracted with verified quotes, and an invented citation is blocked.
 
 ## P6: Impact Graph (C · Thu–Fri)
-- [ ] P6.1 `impact/graph.py`: activities plus derived supply-chain nodes (SUB review → FAB → DEL → install)
-- [ ] P6.2 `impact/cpm.py`: forward and backward pass, working days, total float, critical path
-- [ ] P6.3 `impact/slip.py`: min / likely / max slip → three runs → milestone delay range plus driving chain
-- [ ] P6.4 `impact/rank.py`: rank at-risk items by likely milestone delay, then float used
-- [ ] P6.5 `ImpactResult` with `computation` source and confidence
-- [ ] P6.6 Tests against `expected/impact_examples.json`
+- [x] P6.1 `impact/graph.py`: activities plus derived supply-chain nodes (SUB review → FAB → DEL → install)
+- [x] P6.2 `impact/cpm.py`: forward and backward pass, working days, total float, critical path
+- [x] P6.3 `impact/slip.py`: min / likely / max slip → three runs → milestone delay range plus driving chain
+- [x] P6.4 `impact/rank.py`: rank at-risk items by likely milestone delay, then float used
+- [x] P6.5 `ImpactResult` with `computation` source and confidence
+- [x] P6.6 Tests against `expected/impact_examples.json`
 
 **Done when:** all 3 hand examples match exactly.
 
@@ -149,3 +149,4 @@
 | 2 Dec | D-18 | Follow-up and escalation timing moved to code policy; added P3.13, updated P4.5 and docs 03, 04, 05 §5a, 06, 10 |
 | 2 Dec | P2 built | Project Alpha dataset (25 activities, 15 submittals, 6 POs, 16 emails, 13 UFGS refs verified on wbdg.org) plus `expected/` answers checked by a separate script; `uv run foreman-load` validates every cross-reference and loads SQLite. 51 tests pass. **Left:** P2.11 tag `data-v1` on commit; details in `docs/07-MOCK-DATA.md` §8 |
 | 2 Dec | P3 built | Durable core: SQLite store with explicit transactions, audit log, mail service keyed by action key, approval gate (T2 always; low-confidence T1 escalated), reversible writes with old values, D-18 follow-up policy (`foreman/policy.py`), retries (D-19), event intake with dedupe, simulated days, `resume()`, and `uv run foreman-run`. Scenarios S1, S1-escalate (new: round 2 then escalate), S6, S7, S8 use **scripted plans** until the P4 planner exists. S1's reply moved to day 2 so it lands before the 3-working-day deadline. Kill tests: hard exit at both crash points (`FOREMAN_CRASH_AT`, test only) and a real external SIGKILL mid-send. 74 tests pass |
+| 2 Dec | P6 built | Impact Graph in `foreman/impact/` (graph from the DB, forward and backward passes, float to target and to forecast, slip min/likely/max, driving chain, ranking, stored results). Written separately from the scratch script and matches all 3 expected examples exactly. `compute_impact` is now a real T0 tool. `milestone_delay_days` means days past the milestone's TARGET; `on_critical_path` means it drives the current forecast. Impact confidence lives in `foreman/trust/confidence.py` (P5.7 started). 85 tests pass |
