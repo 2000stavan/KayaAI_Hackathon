@@ -15,7 +15,16 @@ uv run foreman-mcp     # starts the MCP server on stdio
 
 ## Use from Claude Desktop (MCP)
 
-Add this to Claude Desktop's config file (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), replacing the path with where you cloned the repo, then restart Claude Desktop:
+**Prerequisite:** `uv` must be installed (official installer from docs.astral.sh/uv, or `pip install uv`).
+
+Add the block below to Claude Desktop's config file, replacing the path with where you cloned the repo, then fully restart Claude Desktop:
+
+| OS | Config file |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+On Windows, write the path with escaped backslashes (`"C:\\Users\\you\\KayaAI_Hackathon"`) or forward slashes.
 
 ```json
 {
@@ -28,7 +37,7 @@ Add this to Claude Desktop's config file (`~/Library/Application Support/Claude/
 }
 ```
 
-If Claude Desktop can't find `uv`, use its full path (run `which uv`).
+If Claude Desktop can't find `uv`, put its full path in `"command"`: run `which uv` on macOS, or `where uv` on Windows.
 
 **Backup client:** `npx @modelcontextprotocol/inspector uv --directory /ABSOLUTE/PATH/TO/KayaAI_Hackathon run foreman-mcp`
 

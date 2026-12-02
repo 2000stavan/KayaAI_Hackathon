@@ -69,16 +69,18 @@ def test_model_can_raise_but_never_lower_tier() -> None:
 
 # ---------- MCP server (in-process) ----------
 
+JOB = "<job_id from submit_job>"  # placeholder, filled in at run time
+
 CALLS: dict[str, dict[str, Any]] = {
     "submit_job": {"instruction": "Chase every submittal more than a week late."},
-    "get_job_status": {"job_id": "JOB-0001"},
+    "get_job_status": {"job_id": JOB},
     "list_pending_approvals": {},
     "decide_approval": {"approval_id": "APR-0001", "decision": "approve"},
-    "get_report": {"job_id": "JOB-0001"},
+    "get_report": {"job_id": JOB},
     "get_promises": {},
     "get_impact": {"entity_id": "SUB-26-05"},
-    "get_audit_trail": {"job_id": "JOB-0001"},
-    "cancel_job": {"job_id": "JOB-0001"},
+    "get_audit_trail": {"job_id": JOB},
+    "cancel_job": {"job_id": JOB},
     "advance_clock": {"days": 3},
     "inject_event": {"event": {"event_id": "EVT-9001", "kind": "inbound_email",
                                "data": {"message_id": "MSG-9001", "body": "we'll send it early next week"}}},
@@ -100,13 +102,42 @@ def test_mcp_lists_all_tools_and_each_returns_valid_json() -> None:
         async with Client(server) as client:
             tools = await client.list_tools()
             assert {t.name for t in tools.tools} == set(MCP_TOOL_NAMES)
+            job_id = None
             for name, args in CALLS.items():
+                args = {k: (job_id if v == JOB else v) for k, v in args.items()}
                 result = await client.call_tool(name, args)
                 is_error = getattr(result, "is_error", None) or getattr(result, "isError", False)
                 assert not is_error, f"{name} errored: {result}"
                 data = _payload(result)
                 assert data.get("dummy") is True
                 assert schemas.errors(f"Out_{name}", data) == [], name
+                if name == "submit_job":
+                    job_id = data["job"]["job_id"]
+
+    asyncio.run(run())
+
+
+def _error_text(result: Any) -> str:
+    assert getattr(result, "is_error", None) or getattr(result, "isError", False), "expected an error result"
+    return result.content[0].text
+
+
+def test_caller_errors_reach_the_client() -> None:
+    async def run() -> None:
+        async with Client(server) as client:
+            text = _error_text(await client.call_tool("advance_clock", {"days": 0}))
+            assert "days must be between 1 and 60" in text
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("tool", ["get_job_status", "get_report", "get_audit_trail", "cancel_job", "list_pending_approvals"])
+@pytest.mark.parametrize("job_id", ["JOB-0099", "abc"])
+def test_unknown_job_is_an_error_not_an_invented_job(tool: str, job_id: str) -> None:
+    async def run() -> None:
+        async with Client(server) as client:
+            text = _error_text(await client.call_tool(tool, {"job_id": job_id}))
+            assert f"Job {job_id} not found" in text
 
     asyncio.run(run())
 

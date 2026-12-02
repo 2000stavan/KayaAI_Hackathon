@@ -51,7 +51,7 @@ Every requirement has an ID so features, tests and the demo can point back to it
 | FR-02 | Turn the job into a structured goal: objective, constraints, success criteria, open questions | MUST |
 | FR-03 | Produce a plan of steps with dependencies, each step with a type, inputs, tool, tier and status | MUST |
 | FR-04 | Execute steps through the tool registry only (no hidden job-specific logic) | MUST |
-| FR-05 | Support steps that **wait** on a condition (reply received OR N days pass), with follow-up rules (chase on day 3, escalate on day 6) | MUST |
+| FR-05 | Support steps that **wait** on a condition (reply received OR N days pass). Follow-up timing comes from **code policy, not the model** (D-18, [05 §5a](05-ARCHITECTURE.md)): chase round 2 after 3 working days with no reply, escalate to a person 3 working days after that; max 2 chases per vendor per item | MUST |
 | FR-06 | Replan when an event changes inputs; log the plan diff with reason | MUST |
 | FR-07 | Produce a structured **report** at the end of a job (and interim on request) with sources and confidence per line | MUST |
 | FR-08 | If a job needs a tool that doesn't exist, say so plainly in the report (no pretending) | MUST |

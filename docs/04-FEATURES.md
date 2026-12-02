@@ -68,7 +68,7 @@ Each feature has: **tier**, **owner role** (A = runtime, B = agent, C = data and
 - **Behaviour:**
   1. **Plan:** the model produces steps from the goal, using only tools in the registry. Each step: `type` (query / act / wait / analyze / report), tool, inputs, `depends_on`, tier (proposed; the code applies policy).
   2. **Execute:** the executor runs ready steps in order. Read steps run automatically, T1 runs and is logged, T2 goes to the approval gate.
-  3. **Wait:** wait steps register a condition (`reply_from` X about Y, OR `days_elapsed` N) and a follow-up rule (chase round 2 on day +3, escalate on day +6).
+  3. **Wait:** the planner chooses the wait condition (`reply_from` X about Y, `document_received`, or `days_elapsed` N). The deadline and what happens on timeout come from the **code follow-up policy** (D-18, [05 §5a](05-ARCHITECTURE.md)): chase round 2 after 3 working days, escalate to a person after round 2. The model never sets timings.
   4. **Replan:** on a relevant event (new message, schedule change, broken promise, failed step), the model gets the current plan plus the event and returns a **plan diff** (add, cancel or modify steps) with a reason. Finished steps are never undone.
   5. **Missing inputs:** a step can end `missing_input` → the planner adds a step requesting exactly what's missing, or flags it to a human.
   6. **Unknown capability:** if no tool fits, the step ends `unsupported` and the report says so.

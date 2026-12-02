@@ -75,7 +75,7 @@ submit_job
                         T0 query/analyze  → run → persist result
                         T1 write          → run → persist (old value kept)
                         T2 act            → create approval → step waiting_approval
-                        wait              → register condition + follow-up rule
+                        wait              → register condition; code sets deadline + on_timeout (§5a)
                      until no ready steps
 advance_clock(day):
    deliver due scenario events → process inbound messages (promise extraction)
@@ -128,6 +128,22 @@ Every inbound event has an `event_id`; the `events` table has UNIQUE(`event_id`)
 - `effective_tier = max(policy_tier, model_suggested_tier, confidence_escalation)` where confidence < 0.5 on a T1 → T2.
 - An approval record holds: action payload (full email text), reason (from the plan), sources, confidence, status `pending → approved | rejected | edited_approved`, decided by, note.
 - Edit-then-approve stores both the original and the edited payload.
+
+## 5a. Follow-up and escalation policy (decision D-18)
+
+The model decides **what** a wait step waits for (`wait.condition`). The code decides **when** to act if nothing arrives. `wait.deadline_sim_date` and `wait.on_timeout` are always filled in by code from one policy table (`FOLLOW_UP_POLICY` in `foreman/policy.py`); any values the model puts there are overwritten when the plan is validated.
+
+| Wait condition | Deadline | On timeout | Limit |
+|---|---|---|---|
+| `reply_from` (vendor reply about an entity) | **3 working days** after the chase was sent | Round 1 → chase **round 2** (a new T2 email, needs approval). After round 2 → **escalate** | Max **2 chases** per vendor per entity |
+| `document_received` (a missing document was requested) | 3 working days | Same as `reply_from` | Max 2 requests |
+| `days_elapsed` (plain pause) | N working days, as planned | Continue the plan | n/a |
+
+**Escalate** means: no more emails for that item; the step ends `blocked`; a `needs_human` line is added to the report; an internal note (T1) records why. Only a person can restart chasing.
+
+**Open promises shift the deadline:** if an open promise covers the same vendor and entity, the wait deadline becomes the promise's latest due date + 1 working day. A broken promise counts as the timeout of the current round.
+
+**Days** are working days (Mon–Fri), the same calendar as the Impact Graph. Changing the timings means editing the policy table in one place, never the prompt.
 
 ## 6. Confidence model (decision D-08)
 

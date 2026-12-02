@@ -15,7 +15,7 @@ SCHEMA_PATH = REPO_ROOT / "schemas" / "foreman.schema.json"
 
 @lru_cache(maxsize=1)
 def _root() -> dict[str, Any]:
-    root = json.loads(SCHEMA_PATH.read_text())
+    root = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))  # explicit: Windows defaults to cp1252
     Draft202012Validator.check_schema(root)
     return root
 

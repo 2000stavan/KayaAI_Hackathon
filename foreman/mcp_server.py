@@ -12,8 +12,13 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from foreman import dummy, schemas
+
+# Error convention: raise ToolError for anything the CALLER can fix (bad argument,
+# unknown ID). Its message reaches the client. Any other exception is treated by the
+# SDK as a server crash and its message is hidden.
 
 INSTRUCTIONS = """\
 Foreman is a durable construction agent for Project Alpha (a fictional data center).
@@ -39,7 +44,11 @@ def _out(name: str, payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _job(job_id: str) -> dict[str, Any]:
-    return _state["jobs"].get(job_id) or dummy.job(job_id)
+    """Look up a job that was really submitted. Never invent one for an unknown ID."""
+    job = _state["jobs"].get(job_id)
+    if job is None:
+        raise ToolError(f"Job {job_id} not found. Submit a job first with submit_job.")
+    return job
 
 
 @server.tool()
@@ -57,8 +66,9 @@ def submit_job(instruction: str, project_id: str = "ALPHA") -> dict[str, Any]:
 @server.tool()
 def get_job_status(job_id: str) -> dict[str, Any]:
     """Current plan, step statuses, waits and pending approvals for a job."""
+    job = _job(job_id)
     return _out("get_job_status", {
-        "job": _job(job_id),
+        "job": job,
         "steps": dummy.steps(job_id),
         "pending_approvals": [dummy.approval(job_id=job_id)],
         "sim_date": _state["sim_date"],
@@ -68,6 +78,8 @@ def get_job_status(job_id: str) -> dict[str, Any]:
 @server.tool()
 def list_pending_approvals(job_id: str | None = None) -> dict[str, Any]:
     """Irreversible actions waiting for a human decision (optionally for one job)."""
+    if job_id is not None:
+        _job(job_id)
     return _out("list_pending_approvals", {"approvals": [dummy.approval(job_id=job_id or "JOB-0001")]})
 
 
@@ -91,6 +103,7 @@ def decide_approval(
 @server.tool()
 def get_report(job_id: str) -> dict[str, Any]:
     """Structured report for a job: lines with sources and confidence, actions, approvals, promises, flags, cost."""
+    _job(job_id)
     rep = dummy.report(job_id)
     rep["as_of_sim_date"] = _state["sim_date"]
     return _out("get_report", {"report": rep})
@@ -117,6 +130,7 @@ def get_impact(entity_id: str | None = None, promise_id: str | None = None) -> d
 @server.tool()
 def get_audit_trail(job_id: str, since_day: int | None = None, until_day: int | None = None) -> dict[str, Any]:
     """Every action, model call, specialist call, decision and event for a job, in order."""
+    _job(job_id)
     return _out("get_audit_trail", {"entries": dummy.audit_entries(job_id)})
 
 
@@ -132,7 +146,7 @@ def cancel_job(job_id: str) -> dict[str, Any]:
 def advance_clock(days: int = 1) -> dict[str, Any]:
     """Move simulated time forward by N days and process what is due (events, promises, waits)."""
     if days < 1 or days > 60:
-        raise ValueError("days must be between 1 and 60")
+        raise ToolError("days must be between 1 and 60")
     result = dummy.advance(days, _state["sim_date"])
     _state["sim_date"] = result["sim_date_after"]
     return _out("advance_clock", result)

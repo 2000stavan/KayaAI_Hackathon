@@ -57,7 +57,7 @@
 - [ ] P2.7 `mailbox_seed.jsonl` (~10 threads, messy on purpose) and `expected/promises.json`
 - [ ] P2.8 `expected/impact_examples.json`: 3 hand-computed CPM answers
 - [ ] P2.9 `docs/sources.md`: every external URL and its use
-- [ ] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly)
+- [ ] P2.10 `foreman/world/loader.py`: loads into SQLite plus a **cross-reference check** (fails loudly). **Every file read uses `encoding="utf-8"`** (plus `newline=""` for CSV): Windows defaults to cp1252 and breaks on `§` and `–`
 - [ ] P2.11 Freeze: tag `data-v1`
 
 **Done when:** loader passes with 0 broken references; tag pushed.
@@ -75,6 +75,7 @@
 - [ ] P3.10 Retry with backoff (3×) → `blocked` → retry next sim day (F-19)
 - [ ] P3.11 `sim/runner.py` CLI: `foreman-run scenario S7 --pace 3` + scorecard printer
 - [ ] P3.12 Tests: S7 kill variants 2 and 3 (kill via subprocess), S8 duplicate event, T2 never without approval, email requested as T1 forced to T2
+- [ ] P3.13 `foreman/policy.py`: `FOLLOW_UP_POLICY` table (D-18, `docs/05-ARCHITECTURE.md` §5a) plus a function that fills `wait.deadline_sim_date` and `wait.on_timeout` from it (working days; open-promise deadline shift). Tests: model-supplied timings are overwritten; 3rd chase is never created; escalation after round 2
 
 **Done when:** a real Ctrl+C mid-send → restart → exactly 1 message; S8 passes.
 
@@ -83,7 +84,7 @@
 - [ ] P4.2 `engine/intake.py`: instruction → `goal` (validated; open questions instead of guesses)
 - [ ] P4.3 `engine/planner.py`: goal → steps using **only registered tools**; validated; tier policy applied
 - [ ] P4.4 `engine/replanner.py`: plan + event → `PlanDiff`; may not touch `done` steps
-- [ ] P4.5 Wait steps and follow-up rules (chase round 2 on day +3; escalate after round 2)
+- [ ] P4.5 Wait steps: the planner sets only `wait.condition`; timings come from `FOLLOW_UP_POLICY` (P3.13, D-18). Planner validation calls the policy to fill `deadline_sim_date` and `on_timeout`; the planner prompt says timings are not its job
 - [ ] P4.6 `engine/report.py`: facts → report lines (sources and confidence per line)
 - [ ] P4.7 `unsupported` and `missing_input` handling
 - [ ] P4.8 Tests with a **fake LLM** (recorded responses) so tests don't spend credits
@@ -144,3 +145,5 @@
 | 2 Dec | P0 done | uv project, package layout, MIT, `.env.example`, `.gitignore`, README stub. Stack: Python 3.13 + uv, `mcp` 2.3 (v2 API: `MCPServer`, not `FastMCP`) |
 | 2 Dec | P1 nearly done | 12 MCP tools return schema-valid dummy JSON (`"dummy": true`); all shared formats in `schemas/foreman.schema.json` (one file, one `$def` per format); 23 tests pass, including launching the real stdio server. **Left:** P1.7 check by hand in Claude Desktop or MCP Inspector |
 | 2 Dec | P3.4 started | Tier policy (`effective_tier`) is in `foreman/tools.py` with tests; the approval gate itself is still P3.7 |
+| 2 Dec | Review fixes | Teammate's P1 review: `ToolError` for caller errors, unknown job IDs are errors (no invented jobs), UTF-8 reads, Windows setup in README. 34 tests pass |
+| 2 Dec | D-18 | Follow-up and escalation timing moved to code policy; added P3.13, updated P4.5 and docs 03, 04, 05 §5a, 06, 10 |

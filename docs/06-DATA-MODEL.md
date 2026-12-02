@@ -90,6 +90,7 @@
 }
 ```
 `wait` is only present for `type=wait`. `result` shape depends on the tool's output schema.
+**D-18:** `wait.condition` comes from the planner; `wait.deadline_sim_date` and `wait.on_timeout` are **always set by code** from the follow-up policy ([05 §5a](05-ARCHITECTURE.md)). Model-supplied values are overwritten.
 
 ## 6. `PlanDiff` (replanner output)
 ```json

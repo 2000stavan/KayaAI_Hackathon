@@ -16,7 +16,7 @@ The full context is in `docs/`. Start with `docs/00-INDEX.md`. Key files:
 ## Hard rules
 1. **Build only MUST/SHOULD/COULD features from `docs/04-FEATURES.md`.** Roadmap items (R-xx) are slide-only. Don't build them.
 2. **Follow the shared formats in `docs/06-DATA-MODEL.md` exactly.** Changing a format needs a decision log entry and a team message.
-3. **The model proposes, the code decides.** Tiers, dedupe, dates, CPM, citations, confidence and state are code, never model output.
+3. **The model proposes, the code decides.** Tiers, dedupe, dates, CPM, citations, confidence, state and **follow-up timing** (D-18, `FOLLOW_UP_POLICY`) are code, never model output.
 4. **T2 actions (send_email, issue_po, notify_external) always go through the approval gate.** The model may raise a tier, never lower it.
 5. **Every side-effecting action uses an action key**; the mail service refuses duplicate keys.
 6. **Every state change is committed in a SQLite transaction before moving on.** Resume loads the plan; it never regenerates it.
@@ -24,6 +24,8 @@ The full context is in `docs/`. Start with `docs/00-INDEX.md`. Key files:
 8. **Never invent** vendors, products, model numbers, spec numbers or sources. Project Alpha data is synthetic and labelled so; unverified "real" facts must be checked or labelled synthetic.
 9. **Never commit secrets.** `.env` is gitignored; only `.env.example` is committed.
 10. No job-specific code paths. Generality comes from the planner plus the tool registry.
+11. **MCP errors:** raise `ToolError` (from `mcp.server.mcpserver.exceptions`) for anything the caller can fix, such as a bad argument or unknown ID, so the message reaches them. Never return an invented object for an unknown ID.
+12. **Always read files with `encoding="utf-8"`** (plus `newline=""` for CSV). Teammates run Windows, which defaults to cp1252.
 
 ## Status
 Planning complete; **no code yet**. Open questions (division, deadline time, roles, stack, model) are in `docs/10-RISKS-AND-DECISIONS.md` §2.
