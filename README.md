@@ -51,7 +51,7 @@ never answer (chased again, then escalated to you), and the switchgear ranked sc
 scorecard and the report, and writes `demo_timeline.html`. Offline, the plan is scripted and the seed mailbox's
 promises come from a clearly labelled hand-written stand-in, so no model is needed.
 
-**2. Run the tests (186, all offline with a fake model):**
+**2. Run the tests (189, all offline with a fake model):**
 
 ```bash
 uv run pytest
@@ -88,7 +88,7 @@ alone and read every email for promises (about $0.13, about 90 s).
 | `uv run foreman-demo --pace 2` / `--resume` | Same for the demo |
 | `uv run foreman-timeline --db demo.db --job JOB-0001 [--until 2027-01-14] [--html t.html]` | What Foreman knew, day by day |
 | `uv run foreman-unseen scenarios/unseen/jobs.json` | Run jobs written by someone outside the team, once each (live model) |
-| `uv run foreman-dashboard [--db demo.db]` | **Live PM dashboard** at http://127.0.0.1:8765: what needs you, schedule risk, the plan, promises with their quotes, specialists, mail and activity. Read-only (never runs a step), refreshes itself as things happen. `--html page.html` writes a snapshot instead |
+| `uv run foreman-dashboard [--db demo.db]` | **Live PM dashboard** at http://127.0.0.1:8765: what needs you, schedule risk, the plan, promises with their quotes, specialists, mail and activity. After a restart a **Restarted** badge shows what was recovered (already sent: not sent again; interrupted: sent once with the same key) and recounts every external action from the records. Read-only (never runs a step), refreshes itself as things happen. `--html page.html` writes a snapshot instead |
 | `uv run foreman-mail test` / `status` / `poll` | **Real email round trip** (optional): send a test email, show the outbox, read replies. See below |
 | `uv run foreman-load --check` | Validate the dataset's cross-references |
 | `uv run foreman-mcp` | Start the MCP server (stdio) |
@@ -226,7 +226,7 @@ Measured on 3 Dec 2026 (every call is logged with tokens, latency and cost; see 
 |  ↳ promise extraction, per email | 19 | ~1,850 / ~315 each | ~$0.0033 each | 2.9 s avg (6.6 s max) |
 | Job C live: intake + plan | 2 | 19,918 / 4,290 | $0.062 | 44 s |
 | Other jobs (practice set): intake + plan + report wording | 3 each | | $0.04–$0.075 each | 22–51 s |
-| Offline demo, tests | 0 | | $0 | < 1 s demo, ~10 s for 186 tests |
+| Offline demo, tests | 0 | | $0 | < 1 s demo, ~10 s for 189 tests |
 
 Output tokens include Grok's reasoning tokens (7,644 of the 10,394 in Job A). The deterministic parts (CPM,
 policy, checks, the durable engine) cost nothing and take milliseconds.

@@ -86,9 +86,56 @@ def collect(db: Path, job_id: str | None = None) -> dict[str, Any]:
         trail = [e for e in audit.entries(conn, job_id) if e["type"] not in ("step_started", "clock_advanced")][-14:]
         return {"jobs": jobs, "job": eng.job_dict(job_id), "today": eng.today, "report": rep, "steps": steps,
                 "approvals": eng.approvals_dicts(job_id), "promises": promises, "specialists": specialist_steps,
-                "mail": mail, "trail": list(reversed(trail)), "cost": cost_summary(conn, job_id)}
+                "mail": mail, "trail": list(reversed(trail)), "cost": cost_summary(conn, job_id),
+                "restarts": restarts(conn, job_id)}
     finally:
         eng.conn.close()
+
+
+def restarts(conn: sqlite3.Connection, job_id: str) -> dict[str, Any] | None:
+    """What happened when Foreman was stopped and started again during this job, from the audit entries
+    Engine.resume() writes, plus a recount of the external actions (each must have gone out exactly once).
+    None if the process never restarted while this job was open."""
+    first = conn.execute("SELECT MIN(seq) FROM audit_log WHERE job_id=?", (job_id,)).fetchone()[0]
+    if first is None:
+        return None
+    resumed = conn.execute("SELECT summary FROM audit_log WHERE type='resumed' AND seq > ? ORDER BY seq", (first,)).fetchall()
+    if not resumed:
+        return None
+    items = [dict(r) for r in conn.execute(
+        "SELECT type, sim_date, summary FROM audit_log WHERE job_id=? AND type IN ('reconciled','retried_after_restart') "
+        "ORDER BY seq", (job_id,))]
+    # Recount from the records themselves, not from the log: messages per action key, and identical messages.
+    sent = conn.execute("SELECT to_json, subject, body FROM mail_messages WHERE direction='out' AND action_key IN "
+                        "(SELECT action_key FROM actions WHERE job_id=?)", (job_id,)).fetchall()
+    pos = conn.execute("SELECT COUNT(*) FROM issued_pos WHERE action_key IN (SELECT action_key FROM actions WHERE job_id=?)",
+                       (job_id,)).fetchone()[0]
+    dup = len(sent) - len({tuple(m) for m in sent})
+    return {"count": len(resumed),
+            "reconciled": sum(1 for i in items if i["type"] == "reconciled"),
+            "resent": sum(1 for i in items if i["type"] == "retried_after_restart"),
+            "items": items,
+            "external_actions": len(sent) + pos, "duplicates": dup,
+            "plans": conn.execute("SELECT COUNT(*) FROM audit_log WHERE job_id=? AND type='plan_created'",
+                                  (job_id,)).fetchone()[0]}
+
+
+def _restart_banner(r: dict[str, Any] | None) -> str:
+    if not r:
+        return ""
+    ok = r["duplicates"] == 0
+    facts = [f"{r['reconciled']} action(s) had already gone out: marked done, not sent again" if r["reconciled"] else None,
+             f"{r['resent']} interrupted before sending: sent once with the same key" if r["resent"] else None,
+             "plan loaded from saved state, not regenerated" if r["plans"] == 1 else f"{r['plans']} plans created",
+             (f"{r['external_actions']} external action(s) in this job, each exactly once" if ok
+              else f"{r['duplicates']} DUPLICATE external action(s)")]
+    items = "".join(f"<li><span class='t'>{esc(i['sim_date'])}</span>{esc(i['summary'])}</li>" for i in r["items"])
+    times = f" &times;{r['count']}" if r["count"] > 1 else ""
+    head = "Picked up where it left off." if ok else "Restart check failed."
+    tone = "" if ok else " bad"
+    lst = f"<ul>{items}</ul>" if items else ""
+    return (f"<section class='restart{tone}'><div class='rb'><span class='ri'>&#x21bb;</span>Restarted{times}</div>"
+            f"<div><p><b>{head}</b> {esc(' · '.join(f for f in facts if f))}</p>{lst}</div></section>")
 
 
 # ------------------------------------------------------------------ rendering
@@ -169,6 +216,7 @@ def render(d: dict[str, Any], ver: str) -> str:
 <nav>{tabs}</nav><div class='clock'><span class='dot'></span>Sim day {esc(d['today'])}</div></header>
 <section class='hero'><div><p class='kicker'>{esc(job['job_id'])} · {_pill(job['status'], STEP_TONE.get(job['status'], 'wait') if job['status'] != 'needs_human' else 'you')} · {esc(cost_txt)}</p>
 <h1>{esc(job['instruction'])}</h1><p class='summary'>{esc(rep['summary'])}</p></div><div class='counts'>{counts}</div></section>
+{_restart_banner(d.get('restarts'))}
 <div class='grid'>
 <div class='main'>
 <article class='panel hot'><h2>Needs you</h2><ul class='lines'>{needs or "<li class='none'>Nothing waiting on you.</li>"}</ul></article>
@@ -226,8 +274,15 @@ ul,ol{list-style:none;margin:0;padding:0}.lines li{padding:10px 0;border-top:1px
 q{display:block;font:500 16px/1.4 'Space Grotesk',Inter,sans-serif;border-left:3px solid var(--amber);padding-left:10px}
 .trail li{display:grid;grid-template-columns:86px 120px 1fr;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .trail li:first-child{border-top:0}.t{color:var(--mute)}.ty{font-weight:600;color:var(--ink2)}
+.restart{display:flex;gap:16px;align-items:flex-start;margin:16px 28px 0;padding:14px 18px;border-radius:14px;
+background:var(--green-soft);border:2px solid var(--green);color:#173F28}.restart p{margin:0}
+.restart.bad{background:var(--red-soft);border-color:var(--red);color:#5A1F09}
+.rb{flex:none;display:flex;align-items:center;gap:8px;font:700 15px Inter,sans-serif;background:var(--green);color:#fff;
+padding:6px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.06em}.restart.bad .rb{background:var(--red)}
+.ri{font-size:18px;line-height:1}.restart ul{margin:6px 0 0;font-size:13.5px}.restart li{padding:2px 0}
+.restart .t{color:#2E5E40;margin-right:8px}
 .empty{max-width:640px;margin:120px auto;padding:0 24px}code{background:#ECE8DF;padding:2px 6px;border-radius:6px}
-@media (max-width:900px){.grid{grid-template-columns:1fr}.hero{flex-direction:column;align-items:flex-start}.trail li{grid-template-columns:1fr}}
+@media (max-width:900px){.restart{flex-direction:column;margin:16px 16px 0}.grid{grid-template-columns:1fr}.hero{flex-direction:column;align-items:flex-start}.trail li{grid-template-columns:1fr}}
 """
 
 

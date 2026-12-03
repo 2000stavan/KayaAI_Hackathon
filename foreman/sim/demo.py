@@ -39,7 +39,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     runner.print_scorecard(card, sc["title"])
-    eng = Engine.open(args.db)
+    # Read the result WITHOUT Engine.open: opening resumes the job, which would log a restart that never happened.
+    from foreman.config import load_config
+    from foreman.store.db import connect
+    eng = Engine(connect(args.db), load_config())
     rep = build_report(eng, card["job_id"])
     print(f"\nReport for {card['job_id']} ({rep['status']}, as of {rep['as_of_sim_date']}): {rep['summary']}")
     for line in rep["lines"]:

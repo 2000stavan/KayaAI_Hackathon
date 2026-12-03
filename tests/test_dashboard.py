@@ -65,3 +65,44 @@ def test_promises_panel_shows_only_this_jobs_items(tmp_path) -> None:
     d = dashboard.collect(db, job)
     assert all(p["entity"]["id"] in ("PO-118", "SUB-26-05") for p in d["promises"])
     assert "cut sheets" not in dashboard.render(d, "v")
+
+
+# ---------- restart badge ----------
+
+import os  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+def _s7(db, crash_at=None, fresh=False):
+    env = {**os.environ, "FOREMAN_RETRY_SCALE": "0", "FOREMAN_PACE_SECONDS": "0"}
+    env.pop("FOREMAN_CRASH_AT", None)
+    if crash_at:
+        env["FOREMAN_CRASH_AT"] = crash_at
+    cmd = [sys.executable, "-m", "foreman.sim.runner", str(REPO_ROOT / "scenarios" / "S7.json"), "--db", str(db)]
+    return subprocess.run(cmd + (["--fresh"] if fresh else []), env=env, capture_output=True, text=True, timeout=120)
+
+
+@pytest.mark.parametrize("point,says", [("after_intended", "1 interrupted before sending: sent once with the same key"),
+                                         ("after_send", "1 action(s) had already gone out: marked done, not sent again")])
+def test_restart_badge_after_a_real_kill(tmp_path, point, says) -> None:
+    db = tmp_path / "k.db"
+    assert _s7(db, point, fresh=True).returncode == 137      # killed mid-send
+    assert _s7(db).returncode == 0                           # restarted: resumes, finishes
+    d = dashboard.collect(db)
+    r = d["restarts"]
+    assert r["count"] == 1 and r["plans"] == 1 and r["duplicates"] == 0 and r["external_actions"] == 1
+    page = dashboard.render(d, dashboard.version(db))
+    for s in ("Restarted", "Picked up where it left off.", says, "plan loaded from saved state, not regenerated",
+              "1 external action(s) in this job, each exactly once"):
+        assert s in page, s
+
+
+def test_no_badge_without_a_restart(tmp_path) -> None:
+    db = tmp_path / "n.db"
+    assert _s7(db, fresh=True).returncode == 0
+    d = dashboard.collect(db)
+    assert d["restarts"] is None
+    assert "class='restart" not in dashboard.render(d, dashboard.version(db))
