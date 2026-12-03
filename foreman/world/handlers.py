@@ -35,13 +35,15 @@ def _rows(conn: sqlite3.Connection, sql: str, args: tuple = ()) -> list[dict[str
 
 def read_submittal_log(conn, inputs, today):
     rows = _rows(conn, "SELECT * FROM submittals ORDER BY submittal_id")
+    if inputs.get("submittal_id"):
+        rows = [r for r in rows if r["submittal_id"] == inputs["submittal_id"]]
     if inputs.get("status"):
         rows = [r for r in rows if r["status"] == inputs["status"]]
     for r in rows:
         late = working_days_between(r["required_by_sim_date"], today)
         r["working_days_late"] = late if r["status"] == "not_submitted" and late > 0 else 0
     if inputs.get("late_by_days_min") is not None:
-        rows = [r for r in rows if r["working_days_late"] > int(inputs["late_by_days_min"])]
+        rows = [r for r in rows if r["working_days_late"] >= int(inputs["late_by_days_min"])]   # "at least N"
     return {"rows": rows, "sources": [{"type": "submittal", "ref": r["submittal_id"]} for r in rows]}
 
 
@@ -167,6 +169,26 @@ def _entity_line(conn, about: str, today: str) -> tuple[str, list[dict[str, Any]
     raise ToolInputError(f"{about} is not a known submittal, PO or activity")
 
 
+def _broken_promise_line(conn, about: str) -> tuple[str, list[dict[str, Any]]]:
+    """' On <date> you wrote: "<exact quote>" (due <date>).' for the latest BROKEN vendor promise about this item,
+    quoted word for word from the Promise Ledger (verified against its email when extracted), with its sources.
+    Empty if there is none: we never claim a promise that isn't on record."""
+    row = conn.execute("SELECT json FROM promises WHERE entity_id=? AND status='broken' ORDER BY due_latest DESC, "
+                       "promise_id DESC LIMIT 1", (about,)).fetchone()
+    if not row:
+        return "", []
+    p = json.loads(row[0])
+    if p["promisor"]["kind"] != "vendor" or not p.get("due"):
+        return "", []
+    msg = conn.execute("SELECT sim_date FROM mail_messages WHERE message_id=?", (p["source_message_id"],)).fetchone()
+    due = p["due"]
+    when = due["latest"] if due["earliest"] == due["latest"] else f"{due['earliest']} to {due['latest']}"
+    said = f" On {msg[0]} your team wrote" if msg else " Your team wrote"
+    return (f'{said}: "{p["quote"]}" (due {when}).',
+            [{"type": "promise", "ref": p["promise_id"]},
+             {"type": "email", "ref": p["source_message_id"], "locator": {"quote": p["quote"]}}])
+
+
 def _impact_notice(conn: sqlite3.Connection, about: str) -> tuple[str, str, list[dict[str, Any]]]:
     """Notification text written ONLY from the Impact Graph's numbers (no model wording), with its sources."""
     from foreman.impact.graph import build_graph, node_for_entity
@@ -229,7 +251,9 @@ def build_payload(conn: sqlite3.Connection, tool: str, inputs: dict[str, Any], t
         if not body:
             greeting = "Following up again" if round_ > 1 else "Following up"
             if kind == "late_submittal":
-                body = (f"{greeting} on {line}. We have not received it yet and it affects our schedule. "
+                held, psrc = _broken_promise_line(conn, about)
+                sources += psrc
+                body = (f"{greeting} on {line}.{held} We have not received it yet and it affects our schedule. "
                         f"Please confirm the date we will receive it.\n\nProject Alpha project team")
             else:  # a PO, or a submittal that isn't late: ask for confirmation, don't claim anything is overdue
                 body = (f"{greeting} on {line}. Please confirm the current delivery date, or let us know if anything "

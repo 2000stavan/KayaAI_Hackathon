@@ -323,15 +323,21 @@ def get_world_state(what: Literal["submittals", "schedule", "mailbox", "pos", "v
     """Read-only view of the simulated project world, with sources. "specialists" lists the specialist agents Foreman
     can hand work to: what each takes in, what it returns, and how its answers are checked."""
     eng = get_engine()
+    from foreman.trust import confidence as conf
     if what == "specialists":
         from foreman import specialists
         res = specialists.describe()
-        return _out("get_world_state", {"what": what, "rows": res["rows"], "sources": res["sources"]})
+        return _out("get_world_state", {"what": what, "rows": res["rows"], "sources": res["sources"],
+                                        "confidence": conf.from_factors([("registry_description", "direct", 1.0)])})
     from foreman.world import handlers
     tool = {"submittals": "read_submittal_log", "schedule": "read_schedule", "mailbox": "read_mailbox",
             "pos": "read_pos", "vendors": "read_vendors", "promises": "list_promises"}[what]
     res = handlers.READ_TOOLS[tool](eng.conn, {}, eng.today)
-    return _out("get_world_state", {"what": what, "rows": res["rows"], "sources": res["sources"]})
+    # Records are copied, not inferred: confidence 1.0. Promises were extracted from email and keep their own
+    # scores, so the view is as confident as its weakest promise.
+    c = (conf.minimum([r["confidence"] for r in res["rows"] if r.get("confidence")]) if what == "promises"
+         else conf.from_factors([("read_from_project_records", "direct", 1.0)]))
+    return _out("get_world_state", {"what": what, "rows": res["rows"], "sources": res["sources"], "confidence": c})
 
 
 MCP_TOOL_NAMES = [

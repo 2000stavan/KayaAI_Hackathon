@@ -130,3 +130,31 @@ def test_unseen_runner_records_outcomes(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(llm_mod, "make_llm", lambda cfg=None: (_ for _ in ()).throw(llm_mod.LLMNotConfigured("no key")))
     r3 = unseen.run_job({"id": "U3", "instruction": "x"}, tmp_path / "u3.db")
     assert r3["outcome"] == "refused" and "no key" in r3["error"]
+
+
+def test_late_filter_means_at_least_and_submittal_id_filter(tmp_path) -> None:
+    """Live rehearsal 3 Dec: Grok asked for submittals 'late_by_days_min: 10' to confirm SUB-26-05 (exactly 10
+    working days late) and got everything EXCEPT it, because the filter was 'more than'."""
+    from foreman.engine.executor import Engine
+    from foreman.world.handlers import read_submittal_log
+
+    eng = Engine.open(tmp_path / "f.db", fresh=True)
+    ids = [r["submittal_id"] for r in read_submittal_log(eng.conn, {"late_by_days_min": 10}, eng.today)["rows"]]
+    assert "SUB-26-05" in ids and "SUB-23-02" not in ids          # 10 days late is "at least 10"; 8 is not
+    one = read_submittal_log(eng.conn, {"submittal_id": "SUB-26-05"}, eng.today)
+    assert [r["submittal_id"] for r in one["rows"]] == ["SUB-26-05"] and one["rows"][0]["working_days_late"] == 10
+    assert one["sources"] == [{"type": "submittal", "ref": "SUB-26-05"}]
+
+
+def test_chase_quotes_the_broken_promise_word_for_word(tmp_path) -> None:
+    """The chase reminds the vendor of its own broken promise, quoted from the ledger and cited; no promise, no claim."""
+    from foreman.promises.extract import RecordedExtractor
+
+    eng = Engine.open(tmp_path / "c.db", fresh=True)
+    eng.extractor = RecordedExtractor(load_config().data_dir / "recorded" / "promise_extractions.json")
+    eng.scan_mailbox()
+    p = build_payload(eng.conn, "send_email", {"to_vendor": "VEN-07", "about": "SUB-26-05"}, eng.today)
+    assert 'On 2027-01-05 your team wrote: "we will have the revised shop drawings to you by Friday" (due 2027-01-08).' in p["body"]
+    assert {"type": "email", "ref": "MSG-0004", "locator": {"quote": "we will have the revised shop drawings to you by Friday"}} in p["sources"]
+    q = build_payload(eng.conn, "send_email", {"to_vendor": "VEN-05", "about": "SUB-23-02"}, eng.today)   # no promise on record
+    assert "wrote" not in q["body"] and not any(s["type"] == "promise" for s in q["sources"])

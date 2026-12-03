@@ -103,7 +103,7 @@ def _entities(eng: Engine, job_id: str) -> list[str]:
         # Rows from a FILTERED read belong to the job (e.g. "late submittals"); reading the whole log doesn't
         # make every submittal part of the job.
         rows = (s.get("result") or {}).get("rows", []) if s["tool"] == "read_submittal_log" else []
-        if rows and len(rows) <= MAX_ROWS and any(s["inputs"].get(k) is not None for k in ("late_by_days_min", "status")):
+        if rows and len(rows) <= MAX_ROWS and any(s["inputs"].get(k) is not None for k in ("late_by_days_min", "status", "submittal_id")):
             vals += [row.get("submittal_id") for row in rows]
         for v in vals:
             if v and v not in seen:

@@ -93,6 +93,9 @@ def test_full_job_through_mcp() -> None:
             for what in ("submittals", "schedule", "mailbox", "pos", "vendors", "promises", "specialists"):
                 ws = _data(await c.call_tool("get_world_state", {"what": what}))
                 assert ws["rows"], what
+                assert 0 <= ws["confidence"]["score"] <= 1 and ws["confidence"]["basis"], what   # D-25
+                if what != "promises":
+                    assert ws["confidence"]["score"] == 1.0, what
             sp = _data(await c.call_tool("get_world_state", {"what": "specialists"}))
             assert {r["name"] for r in sp["rows"]} == {"lead_time_specialist", "spec_check_specialist"}
             assert all(r["mock"] and r["takes_in"] and r["returns"] for r in sp["rows"])

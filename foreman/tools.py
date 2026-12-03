@@ -29,8 +29,9 @@ TOOL_REGISTRY: list[dict[str, Any]] = [
     # T0: read or compute
     _spec("read_mailbox", T0, "Search the project mailbox by vendor, entity or date range.",
           {"vendor_id": {"type": "string"}, "entity_id": {"type": "string"}, "since": {"type": "string"}}),
-    _spec("read_submittal_log", T0, "Read submittal log rows, optionally filtered by status or lateness.",
-          {"status": {"type": "string"}, "late_by_days_min": {"type": "integer"}}),
+    _spec("read_submittal_log", T0, "Read submittal log rows, optionally filtered by submittal_id, status, or lateness "
+          "(late_by_days_min = at least that many working days late; each row has working_days_late).",
+          {"submittal_id": {"type": "string"}, "status": {"type": "string"}, "late_by_days_min": {"type": "integer"}}),
     _spec("read_schedule", T0, "Read schedule activities and links.", {"activity_id": {"type": "string"}}),
     _spec("read_pos", T0, "Read purchase orders and their lines.", {"po_id": {"type": "string"}}),
     _spec("read_vendors", T0, "Read vendor and contact directory entries.", {"vendor_id": {"type": "string"}}),
