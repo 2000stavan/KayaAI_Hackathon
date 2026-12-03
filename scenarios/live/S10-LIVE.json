@@ -1,0 +1,19 @@
+{
+  "id": "S10-LIVE",
+  "title": "Conductor, planned live: does the model call the specialists by itself?",
+  "days": 1,
+  "auto_approve": true,
+  "promise_extractor": "model",
+  "notes": "Same job as S10 but with no scripted plan: Grok plans it from the instruction. Checks that the planner hands lead-time and spec questions to the specialists, and that the conflict and the open bracing item reach the report.",
+  "job": {
+    "instruction": "Before we rely on the 480 V switchgear package (PO-118): check Kestrel's offer against the spec, tell me if the quoted lead time is believable, and whether it can still arrive before the install window. Flag anything that doesn't add up."
+  },
+  "events": [],
+  "expected": {
+    "audit_types_include": [
+      "specialist_called"
+    ],
+    "outbound_messages": 0
+  },
+  "requires_model": true
+}
