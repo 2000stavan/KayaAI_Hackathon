@@ -75,6 +75,10 @@ uv run foreman-demo --live
 `foreman-llm-check` makes one small call (about $0.004). `--live` lets Grok plan Job A from the instruction
 alone and read every email for promises (about $0.13, about 90 s).
 
+**Same model through OpenRouter:** instead of an xAI key, set `FOREMAN_PROVIDER=openai_compatible`,
+`FOREMAN_BASE_URL=https://openrouter.ai/api/v1`, `FOREMAN_MODEL=x-ai/grok-4.7` and `FOREMAN_API_KEY=<OpenRouter key>`
+(see `.env.example`). Same model and price; verified on 3 Dec 2026 with live Job A ($0.13, 21 calls, same result).
+
 ### Other commands
 
 | Command | What it does |

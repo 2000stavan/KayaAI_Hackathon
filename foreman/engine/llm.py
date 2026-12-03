@@ -62,7 +62,7 @@ class LLM(Protocol):
 
 def cost_usd(model: str, input_tokens: int, cached_tokens: int, output_tokens: int) -> float:
     """Cost from our price table. Unknown model -> 0.0 (reported as 'price unknown' by callers)."""
-    base = model.removesuffix("-latest")
+    base = model.removesuffix("-latest").removeprefix("x-ai/")   # OpenRouter names it "x-ai/grok-4.7", same price
     if base not in PRICES:
         return 0.0
     p_in, p_cached, p_out = PRICES[base]
@@ -100,7 +100,8 @@ class OpenAICompatibleLLM:
     def __init__(self, cfg: Config, client: Any | None = None):
         if client is None:
             if not cfg.api_key:
-                raise LLMNotConfigured("No API key: set XAI_API_KEY in .env (see .env.example).")
+                raise LLMNotConfigured("No API key: set XAI_API_KEY (provider xai) or FOREMAN_API_KEY (provider "
+                                       "openai_compatible, e.g. OpenRouter) in .env (see .env.example).")
             import openai
 
             client = openai.OpenAI(api_key=cfg.api_key, base_url=cfg.base_url, timeout=cfg.llm_timeout_seconds)

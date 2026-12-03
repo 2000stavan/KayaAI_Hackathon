@@ -10,3 +10,4 @@ demo.db*
 demo_timeline.html
 *.db-wal
 *.db-shm
+.env.bak*
