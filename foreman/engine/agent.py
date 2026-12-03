@@ -85,9 +85,12 @@ SYSTEM_BASE = (
 )
 
 INTAKE_SYSTEM = SYSTEM_BASE + (
-    "\n\nTask: turn the project manager's instruction into a structured goal. Put anything you would have to "
-    "assume (for example a budget figure that wasn't given) in open_questions. List in capabilities_missing any "
-    "part of the job the tools listed can't do (for example booking a crane or calling someone)."
+    "\n\nTask: turn the project manager's instruction into a structured goal, the way an experienced project "
+    "engineer would read it. Make sensible working assumptions and list them in assumptions (for example 'more "
+    "than a week late' = more than 5 working days past the required date). Only put something in open_questions "
+    "if the job can't be done properly without the answer (for example a budget figure for an order); at most 2. "
+    "In capabilities_missing list only parts the INSTRUCTION actually asks for that no listed tool can do (for "
+    "example 'book a crane'); don't list things the job doesn't need. Usually it is empty."
 )
 
 PLAN_RULES = """

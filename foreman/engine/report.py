@@ -101,7 +101,7 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
         elif st == "unsupported":
             add("unsupported", f"Step {s['step_id']} ({s['title']}) can't be done: tool {s['tool']} isn't available.", [])
     for cap in capabilities_missing(conn, job_id):
-        add("unsupported", f"Not done, because no tool can do it: {cap}.", [])
+        add("unsupported", f"Not done, because no tool can do it: {cap.rstrip('. ')}.", [])
     goal = eng.job_dict(job_id)["goal"] or {}
     for q in goal.get("open_questions", []):
         add("needs_human", f"Open question for you: {q}", [])

@@ -52,7 +52,10 @@ Rules:
 - quote: copy the commitment EXACTLY, character for character, as one continuous span of the email body. Never
   paraphrase, shorten inside, or fix typos. If you can't quote it exactly, leave it out.
 - due_text: the time phrase exactly as written ("by Friday", "early next week", "March 18"), or "" if no time is given.
-- entity_hint: an ID like SUB-26-05 or PO-122 that the promise is about, if the email or its subject names one; else null.
+- Conditional promises count ("once that's settled we can send it in 2 weeks"): quote the committing part.
+- entity_hint: the ID of the item the promise is ABOUT, not just any ID that appears in the email. Use an ID named
+  in the email or its subject, or one from items_from_sender_company when the promise clearly refers to that item
+  (e.g. "the computer room AC unit submittal" -> the submittal with that description). Use null if unsure.
 - Do NOT include: questions, quote terms or lead-time conditions, price information, out-of-office notices, or
   things other people promised.
 - If there are no promises, return an empty list."""
@@ -69,10 +72,24 @@ class ModelExtractor:
     def extract(self, message: dict[str, Any]) -> list[dict[str, Any]]:
         from foreman.engine import llm as llm_mod
 
-        user = json.dumps({k: message.get(k) for k in ("message_id", "sim_date", "from", "to", "subject", "body")}, indent=1)
+        payload = {k: message.get(k) for k in ("message_id", "sim_date", "from", "to", "subject", "body")}
+        payload["items_from_sender_company"] = self._sender_items(message.get("from"))
+        user = json.dumps(payload, indent=1)
         out = llm_mod.call(self.conn, self.llm, purpose="extract_promises", system=EXTRACT_SYSTEM, user=user,
                            schema_name="promise_candidates", schema=CANDIDATES_OUT)
         return out["candidates"]
+
+    def _sender_items(self, email: str | None) -> list[dict[str, str]]:
+        """Real submittals and POs of the sender's company, so the model can name the right ID (the linker
+        still checks the ID exists and belongs to that vendor)."""
+        row = self.conn.execute("SELECT vendor_id FROM contacts WHERE email=?", (email,)).fetchone() if email else None
+        if not row or row[0] == "INTERNAL":
+            return []
+        v = row[0]
+        return ([{"id": r[0], "description": r[1]} for r in self.conn.execute(
+                    "SELECT submittal_id, description FROM submittals WHERE vendor_id=? ORDER BY submittal_id", (v,))]
+                + [{"id": r[0], "description": r[1]} for r in self.conn.execute(
+                    "SELECT po_id, description FROM pos WHERE vendor_id=? ORDER BY po_id", (v,))])
 
 
 def valid_candidates(cands: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:

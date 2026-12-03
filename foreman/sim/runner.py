@@ -62,6 +62,14 @@ def run(scenario: dict[str, Any], db: Path | str, *, fresh: bool = False) -> dic
 
         eng.extractor = RecordedExtractor(load_config().data_dir / "recorded" / "promise_extractions.json")
         eng.scan_mailbox()  # only scans messages not scanned yet, so safe on resume
+    elif scenario.get("promise_extractor") == "model":
+        from foreman.engine import agent, llm as llm_mod
+        from foreman.promises.extract import ModelExtractor
+
+        live = llm_mod.make_llm()
+        eng.extractor = ModelExtractor(live, eng.conn)
+        agent.install_replan_hook(eng, live)
+        eng.scan_mailbox()
     run_row = eng.conn.execute("SELECT job_id FROM scenario_runs WHERE scenario_id=?", (sid,)).fetchone()
     if run_row is None:
         def record(conn: sqlite3.Connection, job_id: str) -> None:
