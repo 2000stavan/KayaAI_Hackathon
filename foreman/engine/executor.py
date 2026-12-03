@@ -745,10 +745,11 @@ class Engine:
             if res:
                 worst = max(res, key=lambda r: (r["milestone_delay_days"]["likely"], -r["float_before_days"]))
                 stored = record(self.conn, [worst])[0]
+                lateness = (f"so it is at least {late} working day(s) later than the schedule assumes"
+                            if late > 0 else "but the schedule still allows for that today, so nothing has moved yet")
                 with tx(self.conn):
                     audit.write(self.conn, "impact_computed",
-                                f"{p['promise_id']} broke: {eid} still hasn't arrived, so it is at least {late} working day(s) "
-                                f"later than the schedule assumes. {worst['milestone']}: "
+                                f"{p['promise_id']} broke: {eid} still hasn't arrived, {lateness}. {worst['milestone']}: "
                                 f"{worst['milestone_delay_days']['likely']} day(s) past target, "
                                 f"{worst['float_before_days']} day(s) of float before this slip ({stored['impact_id']}).",
                                 data={"promise_id": p["promise_id"], "impact_id": stored["impact_id"]})

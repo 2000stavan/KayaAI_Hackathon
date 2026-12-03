@@ -51,7 +51,7 @@ never answer (chased again, then escalated to you), and the switchgear ranked sc
 scorecard and the report, and writes `demo_timeline.html`. Offline, the plan is scripted and the seed mailbox's
 promises come from a clearly labelled hand-written stand-in, so no model is needed.
 
-**2. Run the tests (155, all offline with a fake model):**
+**2. Run the tests (186, all offline with a fake model):**
 
 ```bash
 uv run pytest
@@ -222,7 +222,7 @@ Measured on 3 Dec 2026 (every call is logged with tokens, latency and cost; see 
 |  ↳ promise extraction, per email | 19 | ~1,850 / ~315 each | ~$0.0033 each | 2.9 s avg (6.6 s max) |
 | Job C live: intake + plan | 2 | 19,918 / 4,290 | $0.062 | 44 s |
 | Other jobs (practice set): intake + plan + report wording | 3 each | | $0.04–$0.075 each | 22–51 s |
-| Offline demo, tests | 0 | | $0 | < 1 s demo, ~5 s for 155 tests |
+| Offline demo, tests | 0 | | $0 | < 1 s demo, ~10 s for 186 tests |
 
 Output tokens include Grok's reasoning tokens (7,644 of the 10,394 in Job A). The deterministic parts (CPM,
 policy, checks, the durable engine) cost nothing and take milliseconds.
@@ -299,9 +299,9 @@ offline runs and tests. It is not a recording of a real model run, and says so.
 ## Roadmap
 
 What-if forks ("what if the vendor had said 6 weeks?") · Earned autonomy (stop asking about actions the PM always
-approves; never for purchase orders) · ChaosBench (publish the scenarios as an open benchmark) · a PM dashboard ·
-real email with a transactional outbox · a live judge-as-vendor demo · Track 03 specialists over MCP · Procore,
-Primavera P6 and Outlook connectors.
+approves; never for purchase orders) · ChaosBench (publish the scenarios as an open benchmark) · exactly-once
+real email (today it is at-least-once with a dedupe Message-ID) and real vendor addresses · Track 03 specialists
+over MCP · Procore, Primavera P6 and Outlook connectors.
 
 ---
 
