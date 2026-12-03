@@ -143,3 +143,49 @@ def test_a_real_reply_comes_back_as_the_vendors_email_once(tmp_path, on) -> None
 
 def test_strip_quoted() -> None:
     assert real_mail.strip_quoted("Yes, Friday.\n> old\nOn Tue, 5 Jan 2027, PM wrote:\n> more") == "Yes, Friday."
+
+
+def test_a_reply_to_an_earlier_runs_email_is_ignored(tmp_path, on) -> None:
+    """Every fresh database reuses MSG-9001, so the action key in the Message-ID decides whose email it answers."""
+    eng, _ = _approved_chase(tmp_path)
+    [sent] = FakeSMTP.sent
+    old = EmailMessage()
+    old["Subject"] = sent["Subject"]
+    old["Message-ID"] = sent["Message-ID"].replace("-MSG-9001-", "-MSG-9001-0000") if "-MSG-9001-" in sent["Message-ID"] \
+        else "<foreman-MSG-9001-00000000@foreman.invalid>"
+    raws = [_reply(old, "Old run: drawings by Friday.", mid="<old@phone.example>")]
+    assert real_mail.poll(eng, imap_factory=lambda: FakeIMAP(raws)) == {"checked": 1, "new": 0}
+
+
+class _DownThenUp:
+    """An extractor whose model is out of credit until `up` is set."""
+    name = "model:test"
+
+    def __init__(self):
+        self.up = False
+
+    def extract(self, message):
+        from foreman.engine.llm import LLMError
+        if not self.up:
+            raise LLMError("extract_promises: model call failed (PermissionDeniedError: Error code: 403)")
+        return [{"quote": "Drawings will be with you by Friday.", "promisor_hint": "Kestrel", "promisee_hint": "us",
+                 "deliverable": "drawings", "due_text": "by Friday",
+                 "entity_hint": "SUB-26-05"}] if "Friday" in message["body"] else []
+
+
+def test_model_down_keeps_the_reply_says_so_and_retries(tmp_path, on) -> None:
+    eng, job = _approved_chase(tmp_path)
+    eng.extractor = _DownThenUp()
+    [sent] = FakeSMTP.sent
+    raws = [_reply(sent, "Drawings will be with you by Friday.")]
+    assert real_mail.poll(eng, imap_factory=lambda: FakeIMAP(raws))["new"] == 1      # no exception, reply kept
+    mid = eng.conn.execute("SELECT message_id FROM mail_messages WHERE message_id LIKE 'MSG-R%'").fetchone()[0]
+    assert eng.conn.execute("SELECT COUNT(*) FROM audit_log WHERE type='promise_extraction_failed'").fetchone()[0] >= 1
+    from foreman.engine.report import build_report
+    texts = [l["text"] for l in build_report(eng, job)["lines"]]
+    assert any(mid in t and "couldn't be read" in t for t in texts)
+    eng.extractor.up = True
+    eng.process_today()                                                               # the retry
+    q = [json.loads(r[0])["quote"] for r in eng.conn.execute("SELECT json FROM promises WHERE source_message_id=?", (mid,))]
+    assert q == ["Drawings will be with you by Friday."]
+    assert not any("couldn't be read" in l["text"] for l in build_report(eng, job)["lines"])

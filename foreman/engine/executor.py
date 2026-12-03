@@ -80,9 +80,26 @@ class Engine:
         """Extract promises from every message not yet scanned, then update promise statuses for today."""
         if self.extractor is None:
             return []
-        found = ledger.scan_mailbox(self.conn, self.extractor, self.today)
+        found: list[dict[str, Any]] = []
+        for (mid,) in self.conn.execute("SELECT message_id FROM mail_messages WHERE action_key IS NULL AND message_id NOT IN "
+                                        "(SELECT message_id FROM promise_scans) ORDER BY sim_date, message_id").fetchall():
+            found += self._read_promises(mid)
         self._evaluate_promises()
         return found
+
+    def _read_promises(self, message_id: str) -> list[dict[str, Any]]:
+        """Extract the promises in one email. If the model is down (no credit, outage), the email stays unscanned,
+        the failure is audited and the report says so; the next day's processing tries it again. A model failure
+        must never lose a vendor's reply or stop the clock."""
+        from foreman.engine.llm import LLMError
+        try:
+            return ledger.process_message(self.conn, message_id, self.extractor, self.today)
+        except LLMError as e:
+            with tx(self.conn):
+                audit.write(self.conn, "promise_extraction_failed",
+                            f"Couldn't read the promises in {message_id}: the model is unavailable ({str(e)[:160]}). "
+                            f"It will be tried again on the next day processed.", data={"message_id": message_id})
+            return []
 
     # ------------------------------------------------------------------ setup
 
@@ -779,7 +796,7 @@ class Engine:
             self.conn.execute("UPDATE events SET processed=1 WHERE event_id=?", (event["event_id"],))
             audit.write(self.conn, "event_received", summary, data={"event_id": event["event_id"], "kind": event["kind"]})
         if event["kind"] == "inbound_email" and self.extractor is not None:
-            ledger.process_message(self.conn, event["data"]["message_id"], self.extractor, self.today)
+            self._read_promises(event["data"]["message_id"])
             self._evaluate_promises()
         for hook in self.event_hooks:
             hook(self, event)
@@ -834,6 +851,7 @@ class Engine:
             real_mail.flush(self.conn)   # anything a crash left in the real-mail outbox
         for ev in scheduled or []:
             self.ingest_event(ev)
+        self.scan_mailbox()         # retries any email whose promises couldn't be read earlier (model was down)
         self._evaluate_promises()   # promises can break or be kept today
         self._retry_blocked()
         for s in self.conn.execute("SELECT step_id FROM steps WHERE status='waiting'").fetchall():

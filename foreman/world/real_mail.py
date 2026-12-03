@@ -122,7 +122,7 @@ def flush(conn: sqlite3.Connection, smtp_factory=None) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ replies
 
-_OURS = re.compile(r"<foreman-(MSG-\d+)-[0-9a-f]+@" + re.escape(DOMAIN) + r">")
+_OURS = re.compile(r"<foreman-(MSG-\d+)-([0-9a-f]+)@" + re.escape(DOMAIN) + r">")
 
 
 def _text(m: email.message.Message) -> str:
@@ -154,10 +154,14 @@ def to_event(conn: sqlite3.Connection, raw: bytes) -> dict[str, Any] | None:
     """An inbound_email event for a reply to one of OUR emails, or None for anything else."""
     m = email.message_from_bytes(raw, policy=email.policy.default)
     refs = f"{m.get('In-Reply-To', '')} {m.get('References', '')}"
-    hit = _OURS.search(refs)
-    if not hit:
-        return None
-    orig = conn.execute("SELECT * FROM mail_messages WHERE message_id=? AND direction='out'", (hit.group(1),)).fetchone()
+    orig = None
+    for hit in _OURS.finditer(refs):
+        # Same MSG id AND same action key: a reply to an email from an earlier run (another database, which reused
+        # MSG-9001) must not be taken as a reply to this one.
+        orig = conn.execute("SELECT * FROM mail_messages WHERE message_id=? AND action_key=? AND direction='out'",
+                            hit.groups()).fetchone()
+        if orig is not None:
+            break
     if orig is None:
         return None
     body = strip_quoted(_text(m))

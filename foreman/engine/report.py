@@ -247,6 +247,14 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
                         f"{d['log_update']['before']['status']} to {d['log_update']['after']['status']} on "
                         f"{d['log_update']['after']['submitted_sim_date']}.",
                 [{"type": "submittal", "ref": d["entity_id"], "locator": {"field": "status"}}])
+        elif (ev["kind"] == "inbound_email" and not conn.execute(
+                "SELECT 1 FROM promise_scans WHERE message_id=?", (d.get("message_id"),)).fetchone()
+              and conn.execute("SELECT 1 FROM audit_log WHERE type='promise_extraction_failed' AND json_extract(data_json,"
+                               "'$.message_id')=?", (d.get("message_id"),)).fetchone()
+              and any(e in f"{d.get('subject', '')} {d.get('body', '')}" for e in ents)):
+            add("needs_human", f"Reply {d['message_id']} from {d.get('from')} couldn't be read for promises (the model was "
+                               f"unavailable); it will be retried. Please read it yourself in the meantime.",
+                [{"type": "email", "ref": d["message_id"]}])
         elif ev["kind"] == "document_received" and d.get("entity_id") in ents and d.get("missing_items"):
             add("needs_human", f"{d['entity_id']} arrived incomplete ({ev['event_id']}): missing {', '.join(d['missing_items'])}.",
                 [{"type": "submittal", "ref": d["entity_id"]}] if conn.execute(

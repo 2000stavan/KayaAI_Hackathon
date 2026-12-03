@@ -267,13 +267,14 @@ def advance_clock(days: int = 1) -> dict[str, Any]:
         raise ToolError("days must be between 1 and 60")
     eng = get_engine()
     from foreman.world import real_mail
-    if real_mail.enabled():   # replies from the real test inbox arrive like any vendor email
-        try:
-            real_mail.poll(eng)
-        except Exception:   # noqa: BLE001 - mail being down must not stop the clock
-            pass
     before = eng.today
     seq0 = eng.conn.execute("SELECT COALESCE(MAX(seq),0) FROM audit_log").fetchone()[0]
+    mail = None
+    if real_mail.enabled():   # replies from the real test inbox arrive like any vendor email
+        try:
+            mail = real_mail.poll(eng)
+        except Exception as e:   # noqa: BLE001 - mail being down must not stop the clock
+            mail = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
     if clock.processed_through(eng.conn) != eng.today:
         eng.process_today()
     for _ in range(days):
@@ -287,7 +288,12 @@ def advance_clock(days: int = 1) -> dict[str, Any]:
                       "steps_run": counts.get("step_started", 0)},
         "summary": (f"Moved from {before} to {eng.today}: {counts.get('promise_status_changed', 0)} promise status change(s), "
                     f"{counts.get('plan_revised', 0)} plan change(s), {counts.get('approval_requested', 0)} new approval(s) "
-                    f"waiting, {counts.get('action_confirmed', 0)} action(s) completed."),
+                    f"waiting, {counts.get('action_confirmed', 0)} action(s) completed."
+                    + (f" Real inbox: {mail['new']} new repl(ies)." if mail and "new" in mail else "")
+                    + (f" Real inbox check failed: {mail['error']}." if mail and "error" in mail else "")
+                    + (f" {counts['promise_extraction_failed']} email(s) couldn't be read (model unavailable); "
+                       f"they'll be retried." if counts.get("promise_extraction_failed") else "")),
+        **({"real_mail": mail} if mail is not None else {}),
     })
 
 

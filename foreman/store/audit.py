@@ -12,6 +12,7 @@ AUDIT_TYPES = {
     "model_called", "specialist_called", "action_intended", "action_confirmed", "reconciled",
     "retried_after_restart", "approval_requested", "approval_decided", "event_received",
     "duplicate_event_ignored", "promise_extracted", "promise_rejected", "promise_status_changed",
+    "promise_extraction_failed",
     "impact_computed", "citation_blocked", "retry", "step_blocked", "resumed", "clock_advanced",
 }
 

@@ -239,7 +239,7 @@ Validation: may not cancel or modify `done` steps; added steps must reference re
   "step_id": "STEP-0001-04",
   "sim_date": "2027-01-12",
   "wall_time": "2026-12-03T09:14:22Z",
-  "type": "job_submitted | plan_created | plan_revised | step_started | step_finished | tool_called | model_called | specialist_called | action_intended | action_confirmed | reconciled | retried_after_restart | approval_requested | approval_decided | event_received | duplicate_event_ignored | promise_extracted | promise_rejected | promise_status_changed | impact_computed | citation_blocked | retry | step_blocked | resumed | clock_advanced",
+  "type": "job_submitted | plan_created | plan_revised | step_started | step_finished | tool_called | model_called | specialist_called | action_intended | action_confirmed | reconciled | retried_after_restart | approval_requested | approval_decided | event_received | duplicate_event_ignored | promise_extracted | promise_rejected | promise_status_changed | promise_extraction_failed | impact_computed | citation_blocked | retry | step_blocked | resumed | clock_advanced",
   "summary": "Sent chase email (round 1) to Kestrel Switchgear about SUB-26-05 after PM approval.",
   "data": { }
 }
