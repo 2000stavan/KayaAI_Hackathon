@@ -2,6 +2,38 @@
 
 Required: **public repo** (working, README, licence) · **video under 5 minutes** · **deck of 8–10 slides** · models plus cost and speed per run (README **and** a slide).
 
+## 0. As built (3 Dec): the recording plan with real commands and numbers
+
+Use this section to record. Sections 1 and 2 below are the original plan, kept for reference.
+
+**Before recording:** `uv sync`; `.env` has a working `XAI_API_KEY` (check with `uv run foreman-llm-check`);
+terminal font large; no key, email or real name visible on screen; Claude Desktop connected to Foreman (README).
+Do every take on a fresh database. Keep the raw recordings.
+
+| Time | Scene | What to run / show | What the viewer sees (all real output) |
+|---|---|---|---|
+| 0:00–0:30 | The pain | Title card + the problem in one sentence (mentor quote if you got one) | "A vendor says 'Friday'. Friday passes. Nobody notices, and the switchgear install slips." |
+| 0:30–1:10 | Hand-off over MCP | In Claude Desktop: *"Use Foreman to chase every submittal more than a week late, update the log as vendors reply, and tell me which ones put the schedule at risk."* | Grok plans it from the instruction: 5 late submittals, a chase + wait for each, impact ranking, report. Approvals appear: approve them |
+| 1:10–1:50 | Promises | `inject_event` a messy Kestrel reply (or show `foreman-demo` output); `get_promises` | Kestrel's "by Friday" is **broken**; the new "early next week" becomes a range 18–20 Jan, confidence 0.75, superseding it. Show the planted paraphrase being **rejected** in the timeline |
+| 1:50–2:30 | Consequence | `get_report` (or the demo report) | "Schedule risk #1: SUB-26-05 is on the critical path to MS-HALL1-RFS, with 2 working days of float…", lighting ranked far below (83 days float) |
+| 2:30–3:10 | The real crash | `FOREMAN_PACE_SECONDS=3 uv run foreman-run scenarios/S7.json --fresh`, press **Ctrl+C** right after "about to send", then rerun without `--fresh` | Scorecard: 1 email sent, 0 duplicates, "resumed 1", "plans created 1"; the timeline shows "reconciled" or "retried after restart" |
+| 3:10–3:40 | Days pass, judgment | `uv run foreman-demo` (or `advance_clock` in Claude Desktop) | Bluefin and Halcyon never answer: round 2 on day 3, **escalated to you** on day 8, no 3rd email. Approvals gate every send |
+| 3:40–4:15 | Generality + honesty | Job C (`foreman-run scenarios/live/JOB-C.json --fresh`) or its report; unseen-job table; cost table | Chiller slip: data hall 1 lands **1 working day past target**; super, MEP coordinator and mechanical sub notified after approval. Unseen results incl. failures. Job A live: 21 calls, **$0.125**, 93 s |
+| 4:15–4:45 | Close | Roadmap slide | "Foreman: the project engineer that never forgets a promise, ready for Amber to call." |
+
+**Deck (9 slides), with the real content to put on them:**
+
+1. **Title:** Foreman: the project engineer that never forgets a promise · Track 01 · team and division.
+2. **Problem:** promises slip quietly; the slip's consequence is found too late. Example chain: SUB-26-05 drawings → fabrication → delivery → switchgear install → energization → data hall 1.
+3. **What it does:** plain-English job → Grok plans → code checks every step → acts over simulated days → report; called by Amber over MCP (12 tools).
+4. **Promise Ledger:** exact quotes, dates as ranges, lifecycle; live 9/10 exact on planted promises, 0/4 false promises, paraphrase rejected.
+5. **Impact Graph:** deterministic critical path; switchgear = risk #1 (2 days float to ready-for-service); chiller slip = 1 day past target; matches 3 hand-checked examples.
+6. **Built to be trusted:** approvals for everything irreversible; action keys + real kill test (1 email, 0 duplicates); citation checker; confidence from checks; D-18 follow-up policy; emails only to known contacts; impact notices written by code.
+7. **Architecture:** the diagram from the README; "the model proposes, the code decides".
+8. **Results and cost:** 12 scenarios pass on a fresh clone; Job C live; unseen-job grades; Job A live 21 calls / $0.125 / 93 s; grok-4.7, prices as of 2 Dec 2026.
+9. **Roadmap:** forks, earned autonomy, ChaosBench, real email outbox, live judge-as-vendor at the finale, Track 03 specialists, Procore / P6.
+(Optional 10: Data: synthetic Project Alpha; real UFGS section numbers; how it was built.)
+
 ## 1. Video script (target 4:45, hard limit under 5:00)
 
 Recorded from **real runs**. Keep the raw recordings. Screen layout: Claude Desktop (left) + terminal or timeline (right).
