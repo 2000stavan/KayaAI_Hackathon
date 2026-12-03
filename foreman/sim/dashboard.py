@@ -77,7 +77,7 @@ def collect(db: Path, job_id: str | None = None) -> dict[str, Any]:
         ents = {v for s in steps for v in [s["inputs"].get(k) for k in ("about", "entity_id", "submittal_id", "po_id")]
                 + list(s["inputs"].get("entity_ids") or []) + [((s.get("wait") or {}).get("condition") or {}).get("entity")] if v}
         ents |= {ln for l in rep["lines"] for src in l["sources"] for ln in [src.get("ref")] if src.get("type") in ("submittal", "po")}
-        promises = [p for p in list_promises(conn) if p["entity"]["id"] in ents] or list_promises(conn)
+        promises = [p for p in list_promises(conn) if p["entity"]["id"] in ents]   # only this job's items
         specialist_steps = [s for s in steps if s["tool"] in SPECIALISTS]
         mail = [dict(r) for r in conn.execute(
             "SELECT message_id, direction, sim_date, from_addr, to_json, subject, action_key FROM mail_messages "
@@ -177,7 +177,7 @@ def render(d: dict[str, Any], ver: str) -> str:
 </div>
 <div class='side'>
 <article class='panel'><h2>Plan</h2><ol class='plan'>{plan}</ol></article>
-<article class='panel'><h2>Promises</h2><ul class='lines'>{promises or "<li class='none'>No promises tracked.</li>"}</ul></article>
+<article class='panel'><h2>Promises</h2><ul class='lines'>{promises or "<li class='none'>No promises about this job's items.</li>"}</ul></article>
 {f"<article class='panel'><h2>Specialists</h2><ul class='lines'>{spec}</ul></article>" if spec else ""}
 <article class='panel'><h2>Mail</h2><ul class='lines'>{mail or "<li class='none'>No mail yet.</li>"}</ul></article>
 <article class='panel'><h2>Latest activity</h2><ul class='trail'>{trail}</ul></article>

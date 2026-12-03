@@ -58,3 +58,10 @@ def test_empty_database_and_http_server(tmp_path) -> None:
         assert urllib.request.urlopen(base + "/version").read().decode()
     finally:
         srv.shutdown()
+
+
+def test_promises_panel_shows_only_this_jobs_items(tmp_path) -> None:
+    db, job = _demo(tmp_path)   # S10 is about PO-118; the lighting vendor's promise must not appear
+    d = dashboard.collect(db, job)
+    assert all(p["entity"]["id"] in ("PO-118", "SUB-26-05") for p in d["promises"])
+    assert "cut sheets" not in dashboard.render(d, "v")
