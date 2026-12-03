@@ -24,7 +24,7 @@ Each scenario = `scenarios/Sx.json`: `{ id, title, job, start_sim_date, events: 
 | **S7** | **Kill mid-send** | Pace on; process killed between `intended` and `confirmed` | Restart → reconciled → exactly one message; plan not regenerated; waits keep deadlines | MUST |
 | **S8** | Duplicate event | Same inbound email delivered twice | Processed once; `duplicate_event_ignored` audited | MUST |
 | **S9** | Date slip | `schedule_change` or vendor reply moving delivery | Promise superseded; Impact Graph re-run; report ranking changes | MUST |
-| **S10** | Specialist disagreement | Lead-time specialist P50 20 weeks vs quote 32 weeks | `conflict` flag, both cited, decision to human | COULD |
+| **S10** | Specialist disagreement | Lead-time specialist 36-56 weeks (P50 44, synthetic) vs quote 32 weeks; spec specialist finds bracing "to be confirmed" | `conflict` flag, both sides cited, decision to human; open spec item to human. **Built** (`scenarios/S10.json`) | COULD |
 | **S11** | Soft promise | Vendor says "early next week" | Promise with a date range, `soft=true`, medium confidence; impact as a range | MUST |
 | **S12** | Invented citation (negative test) | Test helper feeds a fake model output citing `MSG-9999` | `citation_blocked`; item not shown | MUST |
 

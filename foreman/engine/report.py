@@ -21,6 +21,7 @@ from foreman.impact.graph import build_graph, node_for_entity
 from foreman.impact.slip import analyze, expected_slip, fmt_range, record
 from foreman.policy import MAX_DATE_SLIPS
 from foreman.promises.ledger import date_slips, list_promises
+from foreman.specialists import SPECIALISTS
 from foreman.trust import citations, confidence
 
 REPORT_OUT = {
@@ -114,6 +115,18 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
         text, srcs = ANSWER_FORMATS[s["tool"]](rows)
         if text:
             add("info", f"{s['title']}: {text}", srcs)
+
+    # Specialists (F-20): what each one said, then anything the conductor's checks flagged. A disagreement
+    # with the records is never settled by Foreman: both sides are shown with sources and a person decides.
+    for s in eng.steps_dicts(job_id):
+        if s["status"] != "done" or s["tool"] not in SPECIALISTS:
+            continue
+        r = s.get("result") or {}
+        add("info", f"Specialist {r.get('specialist')} (mock, answers from a synthetic reference) says: {r.get('summary')}.",
+            s["sources"], r.get("confidence"))
+        for f in r.get("flags", []):
+            label = "Specialist disagrees with the records" if f["code"] == "conflict" else f"Open item from {f['specialist']}"
+            add("needs_human", f"{label}: {f['message']}.", f["sources"], r.get("confidence"))
 
     # Reversible changes Foreman made itself (drafts, notes, log edits). Old values are kept on the action.
     for a in conn.execute("SELECT * FROM actions WHERE job_id=? AND status='confirmed' AND tier='T1' ORDER BY action_id", (job_id,)):

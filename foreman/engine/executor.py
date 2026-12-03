@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from foreman import policy, tools
+from foreman import policy, specialists, tools
 from foreman.config import Config, load_config
 from foreman.promises import ledger, lifecycle
 from foreman.promises.extract import Extractor
@@ -280,6 +280,8 @@ class Engine:
             with tx(self.conn):
                 self._finish(step_id, {"note": f"{typ} step completed"})
             return
+        if tool in specialists.SPECIALISTS:
+            return self._run_specialist(step, inputs)
         if tool in handlers.READ_TOOLS:
             try:
                 result = handlers.READ_TOOLS[tool](self.conn, inputs, self.today)
@@ -302,6 +304,34 @@ class Engine:
             self._set_status(step_id, "unsupported")
             audit.write(self.conn, "step_finished", f"Can't do this yet: tool {tool} is not available in this build.",
                         job_id=job_id, step_id=step_id, data={"flag": "unsupported", "tool": tool})
+
+    def _run_specialist(self, step: sqlite3.Row, inputs: dict[str, Any]) -> None:
+        """Ask a specialist, then check its answer before using it (F-20): schema, citations, cross-check."""
+        step_id, job_id = step["step_id"], step["job_id"]
+        sp = specialists.SPECIALISTS[step["tool"]]
+        try:
+            out = sp.run(self.conn, inputs, self.today)
+        except ToolInputError as e:
+            with tx(self.conn):
+                audit.write(self.conn, "specialist_called", f"Asked {sp.name}; it could not answer: {e}",
+                            job_id=job_id, step_id=step_id, data={"specialist": sp.name, "inputs": inputs, "error": str(e)})
+            return self._fail(step, str(e))
+        problems = specialists.validate(self.conn, sp, out)
+        if problems:
+            with tx(self.conn):
+                audit.write(self.conn, "specialist_called", f"Asked {sp.name}; its answer was REJECTED and not used: "
+                            f"{'; '.join(problems[:3])}", job_id=job_id, step_id=step_id,
+                            data={"specialist": sp.name, "inputs": inputs, "answer": out, "rejected": problems})
+            return self._fail(step, f"{sp.name} gave an answer that failed the checks: {'; '.join(problems[:3])}")
+        flags = sp.cross_check(self.conn, inputs, out)
+        with tx(self.conn):
+            note = f" Flagged for you: {len(flags)} item(s) where it disagrees with the records or leaves something open." if flags else                 " Checked against the records: no disagreement."
+            audit.write(self.conn, "specialist_called", f"Asked {sp.name} (mock): {out['summary']}.{note}",
+                        job_id=job_id, step_id=step_id,
+                        data={"specialist": sp.name, "inputs": inputs, "answer": out["answer"], "mock": out["mock"],
+                              "flags": [{k: f[k] for k in ("code", "entity", "message")} for f in flags]})
+            self._finish(step_id, {"specialist": sp.name, "summary": out["summary"], "answer": out["answer"],
+                                   "confidence": out["confidence"], "flags": flags}, sources=out["sources"])
 
     def _run_reversible(self, step: sqlite3.Row, inputs: dict[str, Any]) -> None:
         step_id, job_id, tool = step["step_id"], step["job_id"], step["tool"]

@@ -19,6 +19,8 @@ The `project_requirements_synthetic` column in `spec_index.csv` is **our own syn
 | Model numbers | Patterned codes (e.g. `KSG-480-4000-M`) that are not real products |
 | Schedule | Simplified data center sequence; remaining durations from the data date 2027-01-11 |
 
-## Not yet sourced (needed before F-20, the specialist scene)
+## Specialist reference data (synthetic)
 
-A "typical" lead-time range for low-voltage switchgear (to contrast with the vendor's 32-week quote). If no public source is found and cited here, the specialist's value must be labelled synthetic.
+No public source was cited for "typical" lead times, so the mock specialists' reference files in
+`data/project_alpha/specialists/` (`lead_time_reference.md`, `spec_checks.md`) are **synthetic and say so** in their
+first line. They exist to show the conductor checking a specialist's answer; they are not market data.

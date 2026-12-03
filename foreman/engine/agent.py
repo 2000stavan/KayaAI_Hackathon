@@ -114,6 +114,9 @@ Rules for the plan:
   in the snapshot (e.g. a PO's new promised_delivery), so do NOT add slip_days for a change that has already been
   recorded; that would count it twice. Use slip_days only for "what if it slips N more days" questions.
 - To see commitments use list_promises; to read records use the read_* tools.
+- When a step needs expertise we don't have, hand it to a specialist: lead_time_specialist {"po_id": "<PO id>"} for
+  whether a quoted lead time is believable, spec_check_specialist {"po_id": "<PO id>"} to check an offer against the
+  spec. The system checks each answer and shows any disagreement to the PM; do not decide it yourself.
 - update_log_field may only change status, submitted_sim_date or required_by_sim_date.
 - depends_on lists earlier step numbers (1-based). Steps run in order once their dependencies are done.
 - Finish with exactly one step of type "report" (tool null) that depends on the steps it summarises.

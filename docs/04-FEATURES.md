@@ -29,7 +29,7 @@ Each feature has: **tier**, **owner role** (A = runtime, B = agent, C = data and
 | F-16 | Second job type: chiller slip (Job C) | SHOULD | B | Fri |
 | F-17 | Unseen-job evaluation | SHOULD | C | Fri |
 | F-18 | Timeline view ("what Foreman knew on day N") | SHOULD | A | Fri |
-| F-20 | Specialist disagreement scene (1.2) | COULD | B | Fri if time |
+| F-20 | Specialist disagreement scene (1.2) | COULD | B | **Built 3 Dec** (S10) |
 | R-01…R-07 | Roadmap items | ROADMAP | n/a | slide only |
 
 ---
@@ -178,6 +178,7 @@ Each feature has: **tier**, **owner role** (A = runtime, B = agent, C = data and
 ## F-20: Specialist disagreement scene (1.2)
 - **Tier:** COULD · **Owner:** B
 - **Behaviour:** a mock `lead_time_specialist` tool (structured I/O: equipment type and vendor → P10/P50/P90 weeks, sources, confidence). In Job B-lite, its P50 of 20 weeks conflicts with the vendor quote's 32 weeks. A code check compares the specialist's output against the source document → `conflict` flag → report shows both with sources, and the decision goes to a human. Audit `specialist_called`.
+- **As built (3 Dec):** two mock specialists in `foreman/specialists.py`, `lead_time_specialist` (PO → P10/P50/P90 weeks) and `spec_check_specialist` (PO + spec section → per-item meets / open / missing), each with an output schema. The engine validates every answer (schema, P10 ≤ P50 ≤ P90, citations incl. word-for-word document quotes) and rejects a bad one; then a code cross-check against the records raises `conflict` (quote 32 weeks vs specialist 36-56) or an open item, shown with both sides' sources as `needs_human`. Reference data is synthetic and labelled (no public source cited for typical lead times, so the planned 20-week figure was replaced with a labelled synthetic range).
 
 ## F-21: One-command setup and run
 - **Tier:** MUST · **Owner:** A · **Covers:** HR-07, HR-12, NFR-01

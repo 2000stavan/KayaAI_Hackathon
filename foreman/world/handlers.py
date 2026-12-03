@@ -6,8 +6,9 @@
 - T2 tools: never run here directly. `build_payload` drafts what WOULD be sent; the executor
   sends it through the mail service only after human approval.
 
-Tools that later phases provide (lead_time_specialist: P8) are simply not registered yet, so a
-step using them ends `unsupported` instead of faking it.
+Specialist tools (lead_time_specialist, spec_check_specialist) live in foreman/specialists.py; the
+executor checks their answers before using them. A registered tool with no implementation ends
+`unsupported` instead of faking it.
 """
 
 from __future__ import annotations

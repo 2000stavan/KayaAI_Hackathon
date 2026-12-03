@@ -52,6 +52,18 @@ def check_source(conn: sqlite3.Connection, src: dict[str, Any]) -> list[str]:
         if loc.get("field") and not _has_column(conn, table, loc["field"]):
             return [f"field {loc['field']} not in {ref}"]
         return []
+    if typ == "document":
+        # A file in the dataset (vendor quote, specialist reference). Must exist inside the data folder;
+        # a quote must appear in it word for word.
+        from foreman.config import load_config
+
+        root = load_config().data_dir.resolve()
+        f = (root / str(ref)).resolve()
+        if root not in f.parents or not f.is_file():
+            return [f"document {ref} does not exist"]
+        if loc.get("quote") and not quote_in(loc["quote"], f.read_text(encoding="utf-8")):
+            return [f"quote is not in document {ref} word for word"]
+        return []
     if typ == "computation":
         inputs = loc.get("inputs") or []
         if not inputs:

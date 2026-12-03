@@ -39,7 +39,7 @@ def test_schema_rejects_old_flag_shape() -> None:
 
 EXPECTED_TIERS = {
     "T0": {"read_mailbox", "read_submittal_log", "read_schedule", "read_pos", "read_vendors",
-           "read_spec_index", "list_promises", "compute_impact", "lead_time_specialist"},
+           "read_spec_index", "list_promises", "compute_impact", "lead_time_specialist", "spec_check_specialist"},
     "T1": {"update_log_field", "add_internal_note", "create_draft"},
     "T2": {"send_email", "notify_external", "issue_po"},
 }

@@ -39,8 +39,13 @@ TOOL_REGISTRY: list[dict[str, Any]] = [
           {"status": {"type": "string"}, "entity_id": {"type": "string"}}),
     _spec("compute_impact", T0, "Run the critical-path Impact Graph for an entity or slip.",
           {"entity_id": {"type": "string"}, "slip_days": {"type": "object"}}),
-    _spec("lead_time_specialist", T0, "(COULD) Mock specialist: lead-time range for equipment from a vendor.",
-          {"equipment_type": {"type": "string"}, "vendor_id": {"type": "string"}}),
+    # Specialists (F-20): expert answers the conductor checks before using (foreman/specialists.py). Mocks.
+    _spec("lead_time_specialist", T0, "Specialist (mock): typical lead-time range (P10/P50/P90 weeks after order) for the "
+          "equipment on a PO, cross-checked against the vendor's quoted lead time.",
+          {"po_id": {"type": "string"}, "equipment_type": {"type": "string"}}),
+    _spec("spec_check_specialist", T0, "Specialist (mock): checks what a PO and its vendor quote offer against the spec "
+          "section's requirements; anything missing or left open goes to a person.",
+          {"po_id": {"type": "string"}, "spec_ref": {"type": "string"}}),
     # T1: reversible write
     _spec("update_log_field", T1, "Update one submittal log field; the old value is kept so it can be undone.",
           {"submittal_id": {"type": "string"}, "field": {"type": "string"}, "value": {}}),

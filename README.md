@@ -22,6 +22,7 @@ ever doing the same thing twice. Every answer cites its source and carries a con
 | **Promise Ledger** | Every email is read for commitments: who promised what, to whom, by when, as an **exact quote**. Vague dates become ranges ("early next week" → Mon–Wed). Promises are tracked every day: open → at risk → broken, or kept, and a newer promise supersedes the old one. A quote that isn't in the email word for word is rejected. |
 | **Impact Graph** | A deterministic critical-path calculation over the schedule plus each submittal's review → fabrication → delivery chain. It answers "what does this slip do to energization?" as a **range** (min / likely / max) against the milestone's target, with the driving path cited activity by activity. No model involved. |
 | **Works over days** | Waits for replies on a simulated clock. If nobody replies, a fixed company policy (D-18) chases again after 3 working days, and after 2 chases escalates to a person instead of nagging. Broken promises, incomplete documents, price changes and schedule changes all change what happens next. |
+| **Conductor for specialists** | When a step needs expertise Foreman doesn't have, it hands it to a specialist (described by what it takes in and returns): a lead-time specialist and a spec-compliance specialist (both mocks on labelled synthetic reference data, swappable for real vertical agents). Every answer is schema-checked, citation-checked and cross-checked against the records; a disagreement is flagged with both sides cited and goes to a person instead of being passed on. Every call is logged. |
 | **Asks before the irreversible** | Emails, notifications and purchase orders always wait for approval (approve / reject / edit). The model can ask for more caution, never less. |
 | **Never does it twice** | Each external action has a deterministic key; a real `kill -9` between "about to send" and "sent" resumes with exactly one email. The plan is reloaded, never re-planned, after a restart. |
 | **Shows its work** | Every report line has sources (email + quote, record, activity, calculation) that a checker verifies before you see it, a confidence score from checks the code actually ran, and an audit trail you can replay day by day. |
@@ -149,10 +150,11 @@ wording. Code decides everything that has to be right every time:
 | Nothing irreversible without a person | Tier policy in code: T0 read, T1 reversible (old value kept), T2 irreversible (email, notification, PO) always needs approval. The model can raise a tier, never lower it. A T1 change with confidence below 0.5 also needs approval |
 | No invented IDs, people or tools | Every plan step is checked: registered tools only, earlier dependencies only, every ID must exist, every email address must be in the contact list. Failing plans go back to the model once with the errors, then the job is refused rather than guessed |
 | No invented quotes | A promise is stored only if its quote is in the email word for word (case and spacing aside) |
-| No invented citations | Every report line's sources are checked (9 source types) before it's shown; failures are removed and flagged. The model can reword facts by ID but can't add any |
+| No invented citations | Every report line's sources are checked (10 source types, including word-for-word quotes from documents) before it's shown; failures are removed and flagged. The model can reword facts by ID but can't add any |
 | No invented numbers in messages | Impact notices are written by code from the Impact Graph at send time (D-21) |
 | Exactly-once actions | `intended` → send with a deterministic action key → `confirmed`, each its own commit; the mail service refuses a repeated key; `resume()` reconciles anything half-done |
 | Predictable follow-ups | Timings come from one policy table (D-18): chase round 2 after 3 working days, escalate after round 2; an open promise moves the deadline, a broken one ends the wait early |
+| Specialists checked, not trusted | A specialist's answer is rejected if it breaks its output schema (e.g. P10 > P50) or cites anything that isn't there word for word. Its answer is then compared with the records: Kestrel quoted 32 weeks, the lead-time specialist says 36-56, so both are shown and a person decides |
 | Honest confidence | Calculated from checks, with a `basis` you can read. Promises: quote verbatim (required), exact date 1.0 / range 0.75 / no date 0.4, linked by ID 1.0 / by vendor and description 0.8 / unlinked 0.4, known sender 1.0 / unknown 0.7. Score = product. ≥ 0.80 high, 0.50–0.79 medium (flagged), < 0.50 goes to a person |
 
 **Honesty note:** the mailbox is simulated inside the same database. Duplicates are blocked by action keys at the
@@ -230,6 +232,7 @@ All pass on a fresh clone: 0 duplicate external actions and 0 irreversible actio
 | S7 Kill mid-send | Process killed between "about to send" and "sent" (also tested with a real external `kill -9`): exactly one email after restart, plan not regenerated |
 | S8 Duplicate event | Same vendor reply delivered twice, processed once |
 | S9 Date slip | Switchgear install grows 4 days: the report now says the switchgear is 2 working days *behind* the target |
+| S10 Conductor | "Before we rely on the switchgear package…": the lead-time and spec-compliance specialists are called and checked. Kestrel's 32-week quote is faster than the specialist's 36-56 weeks: flagged as a conflict with both sides cited. The quote leaves short-circuit bracing "to be confirmed": an open item for a person. The Impact Graph shows PO-118 still has 2 days of float |
 | S11 Soft promise | "Early next week" becomes a date range with medium confidence and supersedes the broken "by Friday" |
 | DEMO-A | Job A end to end (above) |
 | JOB-C (live) | "The chiller delivery slipped two weeks…": Grok plans it with no job-specific code; data hall 1 lands 1 working day past target (matches the hand-checked answer); the PM, superintendent, MEP coordinator and mechanical subcontractor are notified after approval |
@@ -254,7 +257,8 @@ center with 25 schedule activities, 15 submittals, 6 purchase orders, 8 vendors,
 Vendors, people, emails, prices, model numbers and the quote are fictional, and every vendor name says so.
 **Specification section numbers and titles are real**, from the public UFGS library on WBDG
 (https://www.wbdg.org/dod/ufgs), checked on 2 Dec 2026; the requirement summaries beside them are our own and
-labelled synthetic. Lead times and prices are synthetic and not market data. No confidential or client data is
+labelled synthetic. Lead times and prices are synthetic and not market data, and so is the specialists' reference data
+(`data/project_alpha/specialists/`). No confidential or client data is
 used. Details: [`data/project_alpha/docs/sources.md`](data/project_alpha/docs/sources.md) and
 [`docs/07-MOCK-DATA.md`](docs/07-MOCK-DATA.md). `foreman-load --check` validates every cross-reference.
 
@@ -274,7 +278,8 @@ offline runs and tests. It is not a recording of a real model run, and says so.
   replies is not built.
 - Only running jobs get automatic follow-ups for a broken promise; a finished job reports it instead.
 - Live model runs are not perfectly repeatable; the offline demo and all tests are.
-- The specialist-disagreement scene (F-20) was not built.
+- The two specialists are mocks that answer from small reference files labelled SYNTHETIC (not market data). They
+  show the hand-off and the checks; a real vertical agent would replace `run` in `foreman/specialists.py`.
 
 ## Roadmap
 

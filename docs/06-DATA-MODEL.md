@@ -254,7 +254,7 @@ For `model_called`, `data` = `{ model, purpose, input_tokens, output_tokens, lat
 
 | Tier | Tools |
 |---|---|
-| T0 (read or compute) | `read_mailbox, read_submittal_log, read_schedule, read_pos, read_vendors, read_spec_index, list_promises, compute_impact, lead_time_specialist (COULD)` |
+| T0 (read or compute) | `read_mailbox, read_submittal_log, read_schedule, read_pos, read_vendors, read_spec_index, list_promises, compute_impact, lead_time_specialist, spec_check_specialist` (the last two are mock specialists, F-20) |
 | T1 (reversible write) | `update_log_field, add_internal_note, create_draft` |
 | T2 (irreversible, always approval) | `send_email, notify_external, issue_po (demo only)` |
 

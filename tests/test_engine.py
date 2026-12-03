@@ -156,10 +156,12 @@ def test_low_confidence_write_needs_approval(tmp_path) -> None:
     assert eng.steps_dicts(job)[0]["status"] == "done"
 
 
-def test_tool_not_built_yet_is_unsupported_not_faked(tmp_path) -> None:
+def test_tool_not_built_yet_is_unsupported_not_faked(tmp_path, monkeypatch) -> None:
+    from foreman import specialists
+    monkeypatch.delitem(specialists.SPECIALISTS, "lead_time_specialist")  # registered, but no implementation
     eng = _engine(tmp_path)
     job = eng.submit_job("specialist", [{"type": "analyze", "title": "Lead time", "tool": "lead_time_specialist",
-                                          "inputs": {"equipment_type": "switchgear"}}])  # P8 (COULD) builds this tool
+                                          "inputs": {"equipment_type": "switchgear"}}])
     assert eng.steps_dicts(job)[0]["status"] == "unsupported"
 
 

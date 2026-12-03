@@ -1,0 +1,37 @@
+{
+  "id": "S10",
+  "title": "Conductor: specialists checked, disagreement goes to a person",
+  "days": 1,
+  "auto_approve": true,
+  "promise_extractor": "recorded",
+  "notes": "Track 01 section 1.2. Foreman splits the switchgear check into specialist work: the lead-time specialist (mock) and the spec-compliance specialist (mock), plus its own Impact Graph. Every answer is schema-checked and citation-checked, then cross-checked against the records. Kestrel's 32-week quote is faster than the specialist's 36-56 weeks, so it is flagged as a conflict with both sides cited; the quote leaves short-circuit bracing 'to be confirmed', so that goes to a person too. Reference data is SYNTHETIC and labelled so.",
+  "job": {
+    "instruction": "Before we rely on the 480 V switchgear package (PO-118): check Kestrel's offer against the spec, tell me if the quoted lead time is believable, and whether it can still arrive before the install window. Flag anything that doesn't add up.",
+    "plan": [
+      {"type": "query", "title": "Read PO-118 and its lines", "tool": "read_pos", "inputs": {"po_id": "PO-118"},
+       "reason": "The PO and its model numbers tie the quote document to the order."},
+      {"type": "analyze", "title": "Ask the lead-time specialist about PO-118", "tool": "lead_time_specialist",
+       "inputs": {"po_id": "PO-118"}, "depends_on": [1],
+       "reason": "Is a 32-week lead time believable for 480 V switchgear? That is lead-time expertise, not ours."},
+      {"type": "analyze", "title": "Ask the spec-compliance specialist to check PO-118 against UFGS 26 23 00",
+       "tool": "spec_check_specialist", "inputs": {"po_id": "PO-118", "spec_ref": "UFGS 26 23 00"}, "depends_on": [1],
+       "reason": "Checking an offer against the spec is a specialist job."},
+      {"type": "analyze", "title": "Compute the schedule impact for PO-118", "tool": "compute_impact",
+       "inputs": {"entity_id": "PO-118"}, "depends_on": [1],
+       "reason": "Can it still arrive before the switchgear install (A-2140)?"},
+      {"type": "report", "title": "Combine the specialists' answers and report to the PM", "depends_on": [2, 3, 4],
+       "reason": "One result, with every disagreement shown rather than passed on."}
+    ]
+  },
+  "events": [],
+  "expected": {
+    "job_status": "done",
+    "outbound_messages": 0,
+    "audit_types_include": ["specialist_called"],
+    "report_contains": [
+      "Specialist lead_time_specialist (mock, answers from a synthetic reference) says: 480 V switchgear: typically 36-56 weeks after order (P50 44)",
+      "Specialist disagrees with the records: The vendor quoted 32 weeks for PO-118 (480 V switchgear lineup), faster than the lead-time specialist's range of 36-56 weeks (P50 44)",
+      "Open item from spec_check_specialist: PO-118 against UFGS 26 23 00: \"Short-circuit bracing confirmed\" is open"
+    ]
+  }
+}

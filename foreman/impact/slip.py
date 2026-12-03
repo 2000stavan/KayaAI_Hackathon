@@ -115,7 +115,8 @@ def expected_slip(conn: sqlite3.Connection, g: Graph, entity_id: str, today: str
     Returns {"slip": {min, likely, max}, "promise": promise or None, "why": text, "soft": bool}, or None if the item
     isn't one that is still waiting to arrive (already received, or not on the graph).
     """
-    from foreman.calendar import working_days_between
+    from foreman.calendar import add_working_days, working_days_between
+    from foreman.impact.cpm import forward
     from foreman.promises.ledger import list_promises
 
     node = node_for_entity(g, entity_id)
@@ -128,7 +129,9 @@ def expected_slip(conn: sqlite3.Connection, g: Graph, entity_id: str, today: str
             return None   # received: its review is already on the schedule
     elif n.kind != "delivery":
         return None
-    planned = n.min_start
+    # When the schedule expects it: the early start from the forward pass. For a PO with no promised date that is
+    # after drawing approval and fabrication, not the data date, so it isn't "late" before it is even due.
+    planned = forward(g).es[node]
     t = working_days_between(g.data_date, today)
     if promise is None:
         live = [p for p in list_promises(conn, entity_id=entity_id)
@@ -144,8 +147,13 @@ def expected_slip(conn: sqlite3.Connection, g: Graph, entity_id: str, today: str
         soft = e != l
     else:
         e = l = max(t, planned)
-        why = (f"{promise['promisor']['name']}'s promise \"{promise['quote']}\" is broken ({promise['promise_id']}) "
-               f"and it still hasn't arrived as of {today}") if promise else f"it still hasn't arrived as of {today}"
+        if promise:
+            why = (f"{promise['promisor']['name']}'s promise \"{promise['quote']}\" is broken ({promise['promise_id']}) "
+                   f"and it still hasn't arrived as of {today}")
+        elif t < planned:
+            why = f"it isn't due until {add_working_days(g.data_date, planned)} on the current schedule"
+        else:
+            why = f"it still hasn't arrived as of {today}"
         soft = False
     lo, hi = max(0, e - planned), max(0, l - planned)
     return {"slip": {"min": lo, "likely": (lo + hi) // 2, "max": hi}, "promise": promise, "why": why, "soft": soft}
