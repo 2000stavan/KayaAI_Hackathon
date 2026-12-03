@@ -19,7 +19,8 @@ from foreman.engine.agent import SYSTEM_BASE, capabilities_missing
 from foreman.engine.executor import Engine
 from foreman.impact.graph import build_graph, node_for_entity
 from foreman.impact.slip import analyze, expected_slip, fmt_range, record
-from foreman.promises.ledger import list_promises
+from foreman.policy import MAX_DATE_SLIPS
+from foreman.promises.ledger import date_slips, list_promises
 from foreman.trust import citations, confidence
 
 REPORT_OUT = {
@@ -184,6 +185,20 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
             cat = "at_risk" if p["status"] in ("broken", "at_risk") else "info"
             add(cat, f"{p['promisor']['name']} promised \"{p['quote']}\" ({when}); it is {p['status'].replace('_', ' ')} ({p['promise_id']}).",
                 p["sources"] + [{"type": "promise", "ref": p["promise_id"]}], p["confidence"])
+
+    # D-22: a vendor that keeps pushing its date back needs a person, not another polite email.
+    seen_pairs = set()
+    for p in list_promises(conn):
+        pair = (p["promisor"].get("id"), p["entity"]["id"])
+        if p["promisor"].get("kind") != "vendor" or pair[1] not in ents or pair in seen_pairs:
+            continue
+        seen_pairs.add(pair)
+        s = date_slips(conn, *pair)
+        if s["count"] >= MAX_DATE_SLIPS:
+            add("needs_human", f"{p['promisor']['name']} has pushed its date for {pair[1]} back {s['count']} times "
+                               f"({' -> '.join(s['dates'])}). New dates no longer extend the wait (policy D-22): "
+                               f"a call from you is likely more useful than another email.",
+                [{"type": "promise", "ref": pid} for pid in s["promise_ids"]])
 
     # Changes to the job's records while it ran (price changes, schedule changes, incomplete documents).
     installs = {r[0] for e in ents for r in conn.execute(

@@ -225,9 +225,44 @@ def list_promises(conn: sqlite3.Connection, status: str | None = None, entity_id
     return [json.loads(r[0]) for r in conn.execute(sql + " ORDER BY promise_id", args)]
 
 
+def date_slips(conn: sqlite3.Connection, vendor_id: str | None, entity_id: str | None) -> dict[str, Any]:
+    """How many times this vendor has pushed its date for this item back (D-22).
+
+    Walks the vendor's dated promises about the item in message order; each time a newer promise's latest due
+    date is later than the one before, that's one slip. Returns {"count", "dates", "promise_ids"} for the chain.
+    """
+    if not entity_id or not vendor_id:
+        return {"count": 0, "dates": [], "promise_ids": []}
+    rows = []
+    for p in list_promises(conn, entity_id=entity_id):
+        if p["promisor"].get("id") != vendor_id or not p["due"]:
+            continue
+        msg = _message(conn, p["source_message_id"])
+        rows.append(((msg["sim_date"] if msg else ""), p["promise_id"], p))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    count, dates_, ids, prev = 0, [], [], None
+    for _, pid, p in rows:
+        latest = p["due"]["latest"]
+        if prev is not None and latest > prev:
+            count += 1
+        if prev is None or latest != prev:
+            dates_.append(latest)
+            ids.append(pid)
+        prev = latest
+    return {"count": count, "dates": dates_, "promise_ids": ids}
+
+
 def latest_open_due(conn: sqlite3.Connection, vendor_id: str | None, entity_id: str | None) -> str | None:
-    """Latest due date of an open/at-risk promise from this vendor about this entity (D-18 deadline shift)."""
+    """Latest due date of an open/at-risk promise from this vendor about this entity (D-18 deadline shift).
+
+    D-22: once the vendor has pushed the date back MAX_DATE_SLIPS times, a new date no longer buys it more time:
+    the wait keeps the normal policy deadline, so moving the date can't postpone chasing and escalation forever.
+    """
+    from foreman.policy import MAX_DATE_SLIPS
+
     if not entity_id:
+        return None
+    if date_slips(conn, vendor_id, entity_id)["count"] >= MAX_DATE_SLIPS:
         return None
     best = None
     for p in list_promises(conn, entity_id=entity_id):

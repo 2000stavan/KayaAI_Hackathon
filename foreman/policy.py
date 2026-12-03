@@ -17,6 +17,10 @@ FOLLOW_UP_POLICY: dict[str, dict[str, int] | None] = {
     "days_elapsed": None,  # plain pause: no follow-up, the plan just continues
 }
 
+# D-22: after a vendor has pushed its date for the same item back this many times, a new date no longer moves the
+# wait deadline (chasing and escalation carry on as normal) and the report asks a person to step in.
+MAX_DATE_SLIPS = 2
+
 # Retry policy for failing tools (F-19): attempts per sim day and the wall-clock backoff between them.
 RETRY_ATTEMPTS_PER_DAY = 3
 RETRY_BACKOFF_SECONDS = (1, 2)  # waits before attempt 2 and attempt 3 (scaled by FOREMAN_RETRY_SCALE)

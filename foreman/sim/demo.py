@@ -32,7 +32,12 @@ def main(argv: list[str] | None = None) -> int:
         sc["job"].pop("plan", None)
         sc["promise_extractor"] = "model"
         sc.pop("expected", None)
-    card = runner.run(sc, args.db, fresh=not args.resume)
+    from foreman.engine.executor import EngineError
+    try:
+        card = runner.run(sc, args.db, fresh=not args.resume)
+    except EngineError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     runner.print_scorecard(card, sc["title"])
     eng = Engine.open(args.db)
     rep = build_report(eng, card["job_id"])

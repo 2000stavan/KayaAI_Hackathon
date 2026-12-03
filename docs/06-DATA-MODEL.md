@@ -208,6 +208,9 @@ Validation: may not cancel or modify `done` steps; added steps must reference re
 }
 ```
 
+- `float_before_days`: how many working days this item can slip before the milestone misses its **target** date (path float plus the milestone's buffer). `milestone_delay_days = max(0, slip - float_before_days)` for each of min/likely/max.
+- When no `slip_days` is given, the slip is the **expected slip**: how much later than the schedule assumes the item now arrives, taken from the latest live promise window, or "not here today" when the promise is broken or missing.
+
 ## 13. `Report`
 ```json
 {

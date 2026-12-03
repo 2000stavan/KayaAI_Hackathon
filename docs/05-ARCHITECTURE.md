@@ -143,6 +143,8 @@ The model decides **what** a wait step waits for (`wait.condition`). The code de
 
 **Open promises shift the deadline:** if an open promise covers the same vendor and entity, the wait deadline becomes the promise's latest due date + 1 working day. A broken promise counts as the timeout of the current round.
 
+**Repeated date slips (D-22):** once a vendor has pushed its date for the same item back `MAX_DATE_SLIPS` = 2 times, a new date no longer moves the wait deadline (chasing and escalation carry on as normal), and the report adds a `needs_human` line listing the dates (for example `2027-01-08 -> 2027-01-20 -> 2027-01-29`), citing the promises.
+
 **Days** are working days (Mon–Fri), the same calendar as the Impact Graph. Changing the timings means editing the policy table in one place, never the prompt.
 
 ## 6. Confidence model (decision D-08)

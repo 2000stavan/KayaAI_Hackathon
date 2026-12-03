@@ -202,7 +202,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the scorecard as JSON")
     args = ap.parse_args(argv)
     sc = load_scenario(args.scenario)
-    card = run(sc, args.db, fresh=args.fresh)
+    from foreman.engine.executor import EngineError
+    try:
+        card = run(sc, args.db, fresh=args.fresh)
+    except EngineError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     if args.json:
         print(json.dumps(card, indent=2))
     else:

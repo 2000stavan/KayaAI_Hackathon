@@ -253,3 +253,37 @@ def test_list_promises_tool_in_a_plan(eng) -> None:
     step = eng.steps_dicts(job)[0]
     assert step["status"] == "done" and step["result"]["row_count"] == 3
     assert all(s["type"] == "promise" for s in step["sources"])
+
+
+# ---------- D-22: a vendor that keeps pushing its date back ----------
+
+def _kestrel_says(eng, msg_id, event_id, quote, due_text):
+    eng.extractor._by_msg[msg_id] = [{"quote": quote, "promisor_hint": "", "promisee_hint": "",
+                                      "deliverable": "Switchgear drawings", "due_text": due_text, "entity_hint": "SUB-26-05"}]
+    eng.ingest_event({"event_id": event_id, "kind": "inbound_email", "data": {
+        "message_id": msg_id, "from": "skyler.grant@kestrel.example.com", "to": ["sam.rivera@alpha-gc.example.com"],
+        "subject": "RE: SUB-26-05", "body": f"Hi Sam, sorry, {quote}."}})
+
+
+def test_repeated_date_slips_stop_extending_the_wait_and_need_a_person(eng) -> None:
+    from foreman.engine.report import build_report
+    from foreman.policy import MAX_DATE_SLIPS
+
+    eng.scan_mailbox()
+    plan = [{"type": "act", "title": "Chase Kestrel about SUB-26-05 (round 1)", "tool": "send_email",
+             "inputs": {"to_vendor": "VEN-07", "about": "SUB-26-05", "round": 1}},
+            {"type": "wait", "title": "Wait for Kestrel (round 1)", "inputs": {"round": 1}, "depends_on": [1],
+             "wait": {"condition": {"kind": "reply_from", "vendor_id": "VEN-07", "entity": "SUB-26-05"}}}]
+    job = eng.submit_job("chase", plan)
+    # Seed mail: "end of next week" (to 8 Jan) then "by Friday" (8 Jan): same date, not a slip.
+    assert ledger.date_slips(eng.conn, "VEN-07", "SUB-26-05")["count"] == 0
+    _kestrel_says(eng, "MSG-1601", "EVT-7601", "the drawings will be with you Jan 20", "Jan 20")
+    s = ledger.date_slips(eng.conn, "VEN-07", "SUB-26-05")
+    assert s["count"] == 1 and s["dates"][-1] == "2027-01-20"
+    assert ledger.latest_open_due(eng.conn, "VEN-07", "SUB-26-05") == "2027-01-20"   # one slip still buys time
+    _kestrel_says(eng, "MSG-1602", "EVT-7602", "we now expect the drawings Jan 29", "Jan 29")
+    s = ledger.date_slips(eng.conn, "VEN-07", "SUB-26-05")
+    assert s["count"] == MAX_DATE_SLIPS == 2 and s["dates"] == ["2027-01-08", "2027-01-20", "2027-01-29"]
+    assert ledger.latest_open_due(eng.conn, "VEN-07", "SUB-26-05") is None           # no more extensions
+    texts = [l["text"] for l in build_report(eng, job)["lines"] if l["category"] == "needs_human"]
+    assert any("pushed its date for SUB-26-05 back 2 times (2027-01-08 -> 2027-01-20 -> 2027-01-29)" in t for t in texts)

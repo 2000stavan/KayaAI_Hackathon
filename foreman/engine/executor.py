@@ -87,7 +87,13 @@ class Engine:
             for suffix in ("", "-wal", "-shm"):
                 p = Path(str(path) + suffix)
                 if p.exists():
-                    p.unlink()
+                    try:
+                        p.unlink()
+                    except PermissionError as e:   # Windows can't delete a file another process has open
+                        raise EngineError(
+                            f"Can't start fresh: {p} is open in another process (for example the MCP server that "
+                            f"Claude Desktop runs, or another Foreman run). Close it, or use a different database "
+                            f"with --db / FOREMAN_DB.") from e
         conn = connect(path)
         eng = cls(conn, cfg)
         if not conn.execute("SELECT 1 FROM activities LIMIT 1").fetchone():
