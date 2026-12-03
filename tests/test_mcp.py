@@ -90,9 +90,12 @@ def test_full_job_through_mcp() -> None:
             assert trail and all(e["sim_date"] <= "2027-01-11" for e in trail)
             assert any(e["type"] == "action_confirmed" for e in trail)
 
-            for what in ("submittals", "schedule", "mailbox", "pos", "vendors", "promises"):
+            for what in ("submittals", "schedule", "mailbox", "pos", "vendors", "promises", "specialists"):
                 ws = _data(await c.call_tool("get_world_state", {"what": what}))
                 assert ws["rows"], what
+            sp = _data(await c.call_tool("get_world_state", {"what": "specialists"}))
+            assert {r["name"] for r in sp["rows"]} == {"lead_time_specialist", "spec_check_specialist"}
+            assert all(r["mock"] and r["takes_in"] and r["returns"] for r in sp["rows"])
 
             cancelled = _data(await c.call_tool("cancel_job", {"job_id": job}))
             assert cancelled["job"]["status"] == "cancelled"

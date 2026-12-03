@@ -132,7 +132,7 @@ risk."* Then: list pending approvals, approve them, advance the clock 3 days, an
 | `get_audit_trail(job_id, since_day?, until_day?)` | Everything that happened, in order; `until_day` = what it knew then |
 | `advance_clock(days)` | Move simulated time; waits, promises, follow-ups and retries are processed each day |
 | `inject_event(event)` | Feed in your own vendor reply, schedule change, PO change, document, outage |
-| `get_world_state(what)` | Read submittals, schedule, mailbox, POs, vendors, promises |
+| `get_world_state(what)` | Read submittals, schedule, mailbox, POs, vendors, promises, or `specialists` (what each specialist takes in, returns, and how its answers are checked) |
 | `cancel_job(job_id)` | Withdraw pending approvals; nothing already sent is undone |
 
 Every response is JSON validated against [`schemas/foreman.schema.json`](schemas/foreman.schema.json) before it's

@@ -472,7 +472,7 @@
     "Out_get_world_state": {
       "type": "object", "required": ["what", "rows", "sources"],
       "properties": {
-        "what": { "enum": ["submittals", "schedule", "mailbox", "pos", "vendors", "promises"] },
+        "what": { "enum": ["submittals", "schedule", "mailbox", "pos", "vendors", "promises", "specialists"] },
         "rows": { "type": "array", "items": { "type": "object" } },
         "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } },
         "dummy": { "type": "boolean" }

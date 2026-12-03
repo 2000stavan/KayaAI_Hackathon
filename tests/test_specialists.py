@@ -144,3 +144,13 @@ def test_building_the_same_report_twice_reuses_impact_ids(tmp_path) -> None:
     second = [l["text"] for l in build_report(eng, card["job_id"])["lines"]]
     assert first == second
     assert eng.conn.execute("SELECT COUNT(*) FROM impacts").fetchone()[0] == n
+
+
+def test_lead_time_matching_is_by_whole_words_and_voltage() -> None:
+    row = specialists._lead_time_row
+    assert row("480 V switchgear lineup")[1][0] == "480 V switchgear"
+    assert row("Pad-mounted transformers (2)")[1][0] == "pad-mounted transformer"
+    assert row("Modular UPS system")[1][0] == "UPS"
+    assert row("Computer room air conditioning units (8)")[1][0] == "computer room air conditioning unit"
+    assert row("15 kV switchgear") is None            # medium voltage: not the 480 V reference
+    assert row("Startups and field testing") is None  # 'ups' inside a word is not a UPS

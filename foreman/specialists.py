@@ -84,12 +84,22 @@ def _quote_docs(conn: sqlite3.Connection, po_id: str) -> list[tuple[str, str]]:
 
 # ------------------------------------------------------------------ lead-time specialist
 
+def _words(s: str) -> set[str]:
+    """Whole words, plural 's' dropped ("transformers" -> "transformer"; "ups" stays "ups")."""
+    return {w[:-1] if w.endswith("s") and len(w) > 3 else w for w in re.findall(r"[a-z]+", s.lower())}
+
+
+def _volts(s: str) -> set[str]:
+    return {f"{n}{u}" for n, u in re.findall(r"(\d+(?:\.\d+)?)\s*(kv|v)\b", s.lower())}
+
+
 def _lead_time_row(equipment: str) -> tuple[str, list[str]] | None:
-    e = equipment.lower()
+    """The reference row for this equipment: every word of the row's name must be in it, as whole words, and a voltage
+    on both sides must agree (15 kV switchgear is not 480 V switchgear). No match -> the specialist says it can't answer."""
+    have, volts = _words(equipment), _volts(equipment)
     for line, cells in _table(LEAD_TIME_FILE):
-        key = cells[0].lower()
-        words = [w for w in re.findall(r"[a-z0-9]+", key) if w not in {"v", "480"}]
-        if key in e or all(w in e for w in words):
+        key = cells[0]
+        if _words(key) - {"v"} <= have and not (_volts(key) and volts and not _volts(key) & volts):
             return line, cells
     return None
 
@@ -228,3 +238,19 @@ def validate(conn: sqlite3.Connection, sp: Specialist, out: Any) -> list[str]:
         errs.append("answer: P10 <= P50 <= P90 does not hold")
     errs += [f"source: {e}" for s in out["sources"] for e in citations.check_source(conn, s)]
     return errs
+
+
+REFERENCE_FILES = {"lead_time_specialist": LEAD_TIME_FILE, "spec_check_specialist": SPEC_FILE}
+CHECKS = ["answer must match the output schema", "every source must exist; quotes word for word",
+          "cross-checked against the project records; a disagreement goes to a person"]
+
+
+def describe() -> dict[str, Any]:
+    """What each specialist takes in and returns (for Amber / Claude Desktop), with its reference file as the source."""
+    from foreman.tools import TOOLS_BY_NAME
+
+    rows = [{"name": n, "mock": True, "description": TOOLS_BY_NAME[n]["description"],
+             "takes_in": TOOLS_BY_NAME[n]["input_schema"], "returns": sp.output_schema["properties"]["answer"],
+             "checks": CHECKS, "reference": f"data/project_alpha/{REFERENCE_FILES[n]} (SYNTHETIC, not market data)"}
+            for n, sp in SPECIALISTS.items()]
+    return {"rows": rows, "sources": [{"type": "document", "ref": REFERENCE_FILES[n]} for n in SPECIALISTS]}

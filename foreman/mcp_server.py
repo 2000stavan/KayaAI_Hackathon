@@ -306,9 +306,15 @@ def inject_event(event: dict[str, Any]) -> dict[str, Any]:
 
 @server.tool()
 @_guard
-def get_world_state(what: Literal["submittals", "schedule", "mailbox", "pos", "vendors", "promises"]) -> dict[str, Any]:
-    """Read-only view of the simulated project world, with sources."""
+def get_world_state(what: Literal["submittals", "schedule", "mailbox", "pos", "vendors", "promises",
+                                  "specialists"]) -> dict[str, Any]:
+    """Read-only view of the simulated project world, with sources. "specialists" lists the specialist agents Foreman
+    can hand work to: what each takes in, what it returns, and how its answers are checked."""
     eng = get_engine()
+    if what == "specialists":
+        from foreman import specialists
+        res = specialists.describe()
+        return _out("get_world_state", {"what": what, "rows": res["rows"], "sources": res["sources"]})
     from foreman.world import handlers
     tool = {"submittals": "read_submittal_log", "schedule": "read_schedule", "mailbox": "read_mailbox",
             "pos": "read_pos", "vendors": "read_vendors", "promises": "list_promises"}[what]
