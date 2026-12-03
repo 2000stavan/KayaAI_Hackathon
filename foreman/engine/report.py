@@ -33,9 +33,49 @@ REPORT_OUT = {
 REPORT_SYSTEM = SYSTEM_BASE + (
     "\n\nTask: write the project manager's report for a job. You get a list of FACTS, each with a fact_id. "
     "Rewrite each fact as one clear sentence, keeping every ID, date and number exactly as given. Do not add, "
-    "merge or invent facts. Put the most urgent facts first. Also write a 2-3 sentence summary."
+    "merge or invent facts. Put the most urgent facts first. Also write a 2-3 sentence summary that STARTS with the "
+    "direct answer to the instruction or what was done for it; mention other risks after that."
 )
 FULL = confidence.from_factors([("from_records", "direct", 1.0)])
+MAX_ROWS = 10
+MAX_INFO_RISKS = 3
+
+
+def _fmt_submittals(rows):
+    items = [f"{r['submittal_id']} ({r['description']}, {r['status'].replace('_', ' ')}"
+             + (f", {r['working_days_late']} working days late)" if r.get("working_days_late") else ")") for r in rows[:MAX_ROWS]]
+    return (f"{len(rows)} found: " + "; ".join(items) if rows else "none found"), [{"type": "submittal", "ref": r["submittal_id"]} for r in rows[:MAX_ROWS]]
+
+
+def _fmt_mail(rows):
+    items = [f"{r['message_id']} ({r['sim_date']}, from {r['from_addr']}: \"{r['subject']}\")" for r in rows[:MAX_ROWS]]
+    return (f"{len(rows)} email(s): " + "; ".join(items) if rows else "no matching emails"), [{"type": "email", "ref": r["message_id"]} for r in rows[:MAX_ROWS]]
+
+
+def _fmt_pos(rows):
+    items = [f"{r['po_id']} ({r['description']}, promised delivery {r['promised_delivery_sim_date'] or 'after drawing approval'}, "
+             f"installs into {r['linked_activity_id']})" for r in rows[:MAX_ROWS]]
+    return (f"{len(rows)} PO(s): " + "; ".join(items) if rows else "no POs"), [{"type": "po", "ref": r["po_id"]} for r in rows[:MAX_ROWS]]
+
+
+def _fmt_vendors(rows):
+    return (f"{len(rows)} vendor(s): " + "; ".join(f"{r['vendor_id']} {r['name']}" for r in rows[:MAX_ROWS])), \
+        [{"type": "vendor", "ref": r["vendor_id"]} for r in rows[:MAX_ROWS]]
+
+
+def _fmt_promises(rows):
+    items = [f"{p['promise_id']} {p['promisor']['name']} about {p['entity']['id'] or 'no linked item'}: \"{p['quote']}\" ({p['status']})"
+             for p in rows[:MAX_ROWS]]
+    return (f"{len(rows)} promise(s): " + "; ".join(items) if rows else "no promises"), [{"type": "promise", "ref": p["promise_id"]} for p in rows[:MAX_ROWS]]
+
+
+def _fmt_specs(rows):
+    return (f"{len(rows)} spec section(s): " + "; ".join(f"{r['spec_ref']} {r['title']}" for r in rows[:MAX_ROWS])), \
+        [{"type": "spec", "ref": r["spec_ref"]} for r in rows[:MAX_ROWS]]
+
+
+ANSWER_FORMATS = {"read_submittal_log": _fmt_submittals, "read_mailbox": _fmt_mail, "read_pos": _fmt_pos,
+                  "read_vendors": _fmt_vendors, "list_promises": _fmt_promises, "read_spec_index": _fmt_specs}
 
 
 def _entities(eng: Engine, job_id: str) -> list[str]:
@@ -45,8 +85,11 @@ def _entities(eng: Engine, job_id: str) -> list[str]:
         vals += list(s["inputs"].get("entity_ids") or [])
         if s.get("wait"):
             vals.append(s["wait"]["condition"].get("entity"))
-        for row in (s.get("result") or {}).get("rows", []) if s["tool"] == "read_submittal_log" else []:
-            vals.append(row.get("submittal_id"))
+        # Rows from a FILTERED read belong to the job (e.g. "late submittals"); reading the whole log doesn't
+        # make every submittal part of the job.
+        rows = (s.get("result") or {}).get("rows", []) if s["tool"] == "read_submittal_log" else []
+        if rows and len(rows) <= MAX_ROWS and any(s["inputs"].get(k) is not None for k in ("late_by_days_min", "status")):
+            vals += [row.get("submittal_id") for row in rows]
         for v in vals:
             if v and v not in seen:
                 seen.append(v)
@@ -57,9 +100,35 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     conn = eng.conn
 
-    def add(category: str, text: str, sources: list[dict[str, Any]], conf: dict[str, Any] | None = None) -> None:
+    def add(category: str, text: str, sources: list[dict[str, Any]], conf: dict[str, Any] | None = None,
+            self_action: bool = False) -> None:
         out.append({"fact_id": f"F{len(out) + 1}", "category": category, "text": text, "sources": sources,
-                    "confidence": conf or FULL})
+                    "confidence": conf or FULL, "_self": self_action})
+
+    # Answers found by read steps (so question-type jobs get their answer, with the rows cited).
+    for s in eng.steps_dicts(job_id):
+        if s["status"] != "done" or s["tool"] not in ANSWER_FORMATS:
+            continue
+        rows = (s.get("result") or {}).get("rows") or []
+        text, srcs = ANSWER_FORMATS[s["tool"]](rows)
+        if text:
+            add("info", f"{s['title']}: {text}", srcs)
+
+    # Reversible changes Foreman made itself (drafts, notes, log edits). Old values are kept on the action.
+    for a in conn.execute("SELECT * FROM actions WHERE job_id=? AND status='confirmed' AND tier='T1' ORDER BY action_id", (job_id,)):
+        p, after, before = json.loads(a["payload_json"]), json.loads(a["after_json"] or "null"), json.loads(a["before_json"] or "null")
+        if a["action_type"] == "create_draft":
+            d = (after or {}).get("draft", {})
+            body = " ".join((d.get("body") or "").split())
+            preview = body if len(body) <= 600 else body[:600] + "…"
+            add("done", f"Draft written, NOT sent ({a['action_id']}): \"{d.get('subject', '')}\" to {', '.join(d.get('to', []))}. "
+                        f"Check it before sending; it was written by the model from the project records: \"{preview}\"",
+                d.get("sources", []), self_action=True)
+        elif a["action_type"] == "update_log_field":
+            add("done", f"Submittal log updated ({a['action_id']}): {p.get('submittal_id')} {p.get('field')} {before} -> {after}.",
+                [{"type": "submittal", "ref": p.get("submittal_id")}])
+        elif a["action_type"] == "add_internal_note":
+            add("done", f"Internal note added on {p.get('entity_id')} ({a['action_id']}): {p.get('note', '')}", [], self_action=True)
 
     for a in conn.execute("SELECT * FROM actions WHERE job_id=? AND status='confirmed' AND tier='T2' ORDER BY action_id", (job_id,)):
         payload = json.loads(a["payload_json"])
@@ -77,7 +146,8 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
         st = s["status"]
         if st == "waiting" and s.get("wait"):
             c = s["wait"]["condition"]
-            add("waiting", f"Waiting for {c['kind'].replace('_', ' ')} from {c.get('vendor_id')} about {c.get('entity')} "
+            what = {"reply_from": "a reply", "document_received": "a document"}.get(c["kind"], c["kind"].replace("_", " "))
+            add("waiting", f"Waiting for {what} from {c.get('vendor_id')} about {c.get('entity')} "
                            f"until {s['wait']['deadline_sim_date']}, then {s['wait']['on_timeout']['action'].replace('_', ' ')} (policy D-18).",
                 [{"type": "vendor", "ref": c["vendor_id"]}] if c.get("vendor_id") else [])
         elif st == "blocked":
@@ -151,14 +221,25 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
             risks.append(worst)
     if risks:
         stored = record(conn, sorted(risks, key=lambda r: r["float_before_days"]))
+        shown_info, rest = 0, []
         for i, r in enumerate(stored, start=1):
             crit = "is on the critical path to" if r["on_critical_path"] else "feeds"
             cat = "at_risk" if r["on_critical_path"] or r["float_before_days"] <= 5 else "info"
+            if cat == "info":
+                if shown_info >= MAX_INFO_RISKS:   # keep the report readable: summarise the comfortable ones
+                    rest.append(r)
+                    continue
+                shown_info += 1
             fl = r["float_before_days"]
             margin = (f"with {fl} working day(s) of float before the target; any further slip beyond that delays the milestone"
                       if fl >= 0 else f"and is already {-fl} working day(s) behind the target")
             add(cat, f"Schedule risk #{i}: {r['trigger']['ref']} {crit} {r['milestone']}, {margin} ({r['impact_id']}).",
                 r["sources"], r["confidence"])
+        if rest:
+            lo, hi = min(r["float_before_days"] for r in rest), max(r["float_before_days"] for r in rest)
+            add("info", f"{len(rest)} more item(s) checked have plenty of float ({lo} to {hi} working days): "
+                        + ", ".join(r["trigger"]["ref"] for r in rest) + ".",
+                [s for r in rest for s in r["sources"]], confidence.minimum([r["confidence"] for r in rest]))
     return out
 
 
@@ -166,7 +247,7 @@ def build_report(eng: Engine, job_id: str, llm: llm_mod.LLM | None = None) -> di
     job = eng.job_dict(job_id)
     fs = facts(eng, job_id)
     lines = [{"text": f["text"], "category": f["category"], "sources": f["sources"], "confidence": f["confidence"],
-              "_fact": f["fact_id"]} for f in fs]
+              "_fact": f["fact_id"], "_self": f.get("_self", False)} for f in fs]
     summary = None
     if llm is not None and fs:
         out = llm_mod.call(eng.conn, llm, purpose="write_report", system=REPORT_SYSTEM, schema_name="report",
@@ -181,9 +262,12 @@ def build_report(eng: Engine, job_id: str, llm: llm_mod.LLM | None = None) -> di
                 ordered.append({**base, "text": w["text"]})
         lines = ordered + list(by_id.values())    # facts the model skipped are kept with the plain wording
         summary = out["summary"]
-    lines = [{k: v for k, v in l.items() if k != "_fact"} for l in lines]
-    needs_src = [l for l in lines if l["category"] not in ("unsupported", "needs_human") or l["sources"]]
-    free = [l for l in lines if l not in needs_src]
+    # Lines about Foreman's own actions (a draft it wrote, a note it added) or things it can't do / needs from
+    # you have nothing external to cite; every other line must carry sources that pass the checker.
+    exempt = [l for l in lines if not l["sources"] and (l["_self"] or l["category"] in ("unsupported", "needs_human"))]
+    lines = [{k: v for k, v in l.items() if k not in ("_fact", "_self")} for l in lines]
+    free = [{k: v for k, v in l.items() if k not in ("_fact", "_self")} for l in exempt]
+    needs_src = [l for l in lines if l not in free]
     kept, flags = citations.filter_items(eng.conn, needs_src, job_id=job_id)
     kept_all = [l for l in lines if l in kept or l in free]
     for l in kept_all:

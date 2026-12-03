@@ -1,0 +1,46 @@
+{
+  "id": "JOB-C",
+  "title": "Job C: the chiller delivery slipped (model plans it)",
+  "days": 1,
+  "auto_approve": true,
+  "promise_extractor": "model",
+  "requires_model": true,
+  "notes": "Generality test: Job C uses NO job-specific code. Before the job is given, Halcyon emails that PO-122 now arrives 1 April (two weeks late) and the PO is updated. Expected outcome (hand-checked, EX-2): the mechanical path becomes critical and data hall 1 ready-for-service lands 1 working day past its target; energization is unaffected. Foreman should notify the people this affects, with approval.",
+  "setup_events": [
+    {
+      "event_id": "EVT-C001",
+      "kind": "inbound_email",
+      "data": {
+        "message_id": "MSG-1201",
+        "from": "jamie.ortiz@halcyon.example.com",
+        "to": [
+          "sam.rivera@alpha-gc.example.com"
+        ],
+        "subject": "PO-122 chillers - revised delivery",
+        "body": "Hi Sam, bad news: the factory test on chiller 2 failed and needs rework. Both air-cooled chillers on PO-122 will now be delivered to site on April 1 instead of March 18. Sorry for the trouble. Jamie Ortiz, Halcyon"
+      }
+    },
+    {
+      "event_id": "EVT-C002",
+      "kind": "po_change",
+      "data": {
+        "po_id": "PO-122",
+        "field": "promised_delivery_sim_date",
+        "old": "2027-03-18",
+        "new": "2027-04-01"
+      }
+    }
+  ],
+  "job": {
+    "instruction": "The chiller delivery slipped two weeks. Figure out what it affects and tell the people who need to know."
+  },
+  "events": [],
+  "expected": {
+    "duplicate_external_actions": 0,
+    "t2_without_approval": 0,
+    "plans_created": 1,
+    "report_contains": [
+      "MS-HALL1-RFS"
+    ]
+  }
+}

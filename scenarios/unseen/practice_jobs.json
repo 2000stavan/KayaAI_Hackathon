@@ -1,0 +1,9 @@
+{
+  "label": "PRACTICE jobs (written by the team, NOT unseen; used only to find crashes before the real unseen run)",
+  "jobs": [
+    {"id": "P1", "instruction": "Which purchase orders can't start fabrication until a submittal is approved, and do any of them put a milestone at risk?"},
+    {"id": "P2", "instruction": "Draft a short status note for the owner about the electrical equipment deliveries. Don't send it, I'll review it."},
+    {"id": "P3", "instruction": "The engineer signed off the grounding and bonding product data this morning. Mark that submittal approved in the log."},
+    {"id": "P4", "instruction": "Book a crane for the chiller lift on the roof."}
+  ]
+}

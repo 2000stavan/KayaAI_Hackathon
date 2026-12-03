@@ -148,15 +148,50 @@ def resolve_recipient(conn: sqlite3.Connection, vendor_id: str, today: str) -> t
     return c, None
 
 
-def _entity_line(conn, about: str) -> tuple[str, list[dict[str, Any]]]:
+def _entity_line(conn, about: str, today: str) -> tuple[str, list[dict[str, Any]], str]:
+    """(sentence fragment, sources, kind). kind: late_submittal | po | submittal | other."""
     s = conn.execute("SELECT * FROM submittals WHERE submittal_id = ?", (about,)).fetchone()
     if s:
-        return (f"{about} ({s['description']}) was due on {s['required_by_sim_date']}",
-                [{"type": "submittal", "ref": about, "locator": {"field": "required_by_sim_date"}}])
+        src = [{"type": "submittal", "ref": about, "locator": {"field": "required_by_sim_date"}}]
+        if s["status"] == "not_submitted" and s["required_by_sim_date"] < today:
+            return f"{about} ({s['description']}), which was due on {s['required_by_sim_date']}", src, "late_submittal"
+        return f"{about} ({s['description']}, due {s['required_by_sim_date']})", src, "submittal"
     p = conn.execute("SELECT * FROM pos WHERE po_id = ?", (about,)).fetchone()
     if p:
-        return f"{about} ({p['description']})", [{"type": "po", "ref": about}]
-    raise ToolInputError(f"{about} is not a known submittal or PO")
+        promised = f", currently promised for {p['promised_delivery_sim_date']}" if p["promised_delivery_sim_date"] else ""
+        return f"{about} ({p['description']}{promised})", [{"type": "po", "ref": about}], "po"
+    a = conn.execute("SELECT * FROM activities WHERE activity_id = ?", (about,)).fetchone()
+    if a:
+        return f"{about} ({a['name']})", [{"type": "activity", "ref": about}], "other"
+    raise ToolInputError(f"{about} is not a known submittal, PO or activity")
+
+
+def _impact_notice(conn: sqlite3.Connection, about: str) -> tuple[str, str, list[dict[str, Any]]]:
+    """Notification text written ONLY from the Impact Graph's numbers (no model wording), with its sources."""
+    from foreman.impact.graph import build_graph, node_for_entity
+    from foreman.impact.slip import analyze
+
+    g = build_graph(conn)
+    if node_for_entity(g, about) is None:
+        raise ToolInputError(f"{about} isn't on the schedule, so there is no impact to notify about")
+    po = conn.execute("SELECT description, promised_delivery_sim_date FROM pos WHERE po_id=?", (about,)).fetchone()
+    sub = conn.execute("SELECT description, required_by_sim_date FROM submittals WHERE submittal_id=?", (about,)).fetchone()
+    act = conn.execute("SELECT name FROM activities WHERE activity_id=?", (about,)).fetchone()
+    what = po["description"] if po else sub["description"] if sub else act["name"] if act else about
+    lines = [f"Heads-up from the Project Alpha project team about {about} ({what})."]
+    if po and po["promised_delivery_sim_date"]:
+        lines.append(f"Promised delivery is now {po['promised_delivery_sim_date']}.")
+    sources: list[dict[str, Any]] = []
+    for r in analyze(g, about, 0):
+        d = r["_detail"]
+        late = r["milestone_delay_days"]["likely"]
+        status = "within its target" if late == 0 else f"{late} working day(s) past its target"
+        chain = " -> ".join(c.get("name") or c["node"] for c in r["chain"])
+        lines.append(f"- {r['milestone']}: forecast {d['milestone_forecast_after_likely']} against target "
+                     f"{d['milestone_target']}, {status}. Path: {chain}.")
+        sources += r["sources"]
+    lines.append("\nCalculated from the current schedule. Please reply if this changes your plans or dates.")
+    return f"{about}: schedule impact", "\n".join(lines), sources
 
 
 def build_payload(conn: sqlite3.Connection, tool: str, inputs: dict[str, Any], today: str) -> dict[str, Any]:
@@ -178,15 +213,26 @@ def build_payload(conn: sqlite3.Connection, tool: str, inputs: dict[str, Any], t
         raise ToolInputError(f"{tool} needs 'to' or 'to_vendor'")
     subject, body = inputs.get("subject"), inputs.get("body") or inputs.get("message")
     about, round_ = inputs.get("about"), int(inputs.get("round", 1))
-    if about:
-        line, src = _entity_line(conn, about)
+    if tool == "notify_external" and about and not body:
+        subject, body, src = _impact_notice(conn, about)
         sources += src
+        about = None
+    if about:
+        line, src, kind = _entity_line(conn, about, today)
+        sources += src
+        if not body and kind == "other":
+            raise ToolInputError(f"There is no standard message for {about}: give the email a subject and body")
         if not subject:
-            subject = f"{about}: follow-up" + (f" (reminder {round_})" if round_ > 1 else "")
+            subject = (f"{about}: follow-up" + (f" (reminder {round_})" if round_ > 1 else "") if kind == "late_submittal"
+                       else f"{about}: please confirm the delivery date")
         if not body:
             greeting = "Following up again" if round_ > 1 else "Following up"
-            body = (f"{greeting} on {line}. We have not received it yet and it affects our schedule. "
-                    f"Please confirm the date we will receive it.\n\nProject Alpha project team")
+            if kind == "late_submittal":
+                body = (f"{greeting} on {line}. We have not received it yet and it affects our schedule. "
+                        f"Please confirm the date we will receive it.\n\nProject Alpha project team")
+            else:  # a PO, or a submittal that isn't late: ask for confirmation, don't claim anything is overdue
+                body = (f"{greeting} on {line}. Please confirm the current delivery date, or let us know if anything "
+                        f"has changed.\n\nProject Alpha project team")
     if not subject or not body:
         raise ToolInputError(f"{tool} needs a subject and body (or an 'about' entity to write them from)")
     payload = {"to": to, "cc": list(inputs.get("cc", [])), "subject": subject, "body": body,

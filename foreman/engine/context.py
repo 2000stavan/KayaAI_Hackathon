@@ -50,11 +50,17 @@ def snapshot(conn: sqlite3.Connection, today: str, *, recent_emails: int = 15) -
                                     "ORDER BY sim_date DESC, message_id DESC LIMIT ?", (recent_emails,))]
     milestones = [{"activity_id": m["activity_id"], "name": m["name"], "target_date": m.get("target_date"),
                    "forecast_finish": forecasts.get(m["activity_id"])} for m in meta.get("milestones", [])]
+    people = [{"contact_id": r["contact_id"], "name": r["name"], "role": r["role"],
+               "company": "our team" if r["vendor_id"] == "INTERNAL" else r["vendor_id"], "email": r["email"],
+               "out_of_office_until": r["out_of_office_until"]}
+              for r in conn.execute("SELECT * FROM contacts ORDER BY contact_id")]
+    activities = [{"activity_id": r["activity_id"], "name": r["name"], "trade": r["trade"]}
+                  for r in conn.execute("SELECT activity_id, name, trade FROM activities ORDER BY activity_id")]
     return {
         "project": meta.get("name"), "today": today, "data_date": meta.get("data_date"),
         "note": "All companies, people and model numbers are fictional (synthetic dataset).",
-        "milestones": milestones, "vendors": vendors, "submittals": subs, "purchase_orders": pos,
-        "promises": promises, "recent_emails": emails,
+        "milestones": milestones, "vendors": vendors, "people": people, "activities": activities,
+        "submittals": subs, "purchase_orders": pos, "promises": promises, "recent_emails": emails,
     }
 
 
@@ -70,3 +76,7 @@ def known_ids(conn: sqlite3.Connection) -> set[str]:
                 "SELECT promise_id FROM promises", "SELECT spec_ref FROM spec_index", "SELECT contact_id FROM contacts"):
         ids |= {r[0] for r in conn.execute(sql)}
     return ids
+
+
+def known_emails(conn: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT email FROM contacts")}

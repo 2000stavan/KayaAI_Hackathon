@@ -20,6 +20,7 @@ foreman-run = "foreman.sim.runner:main"
 foreman-llm-check = "foreman.engine.llm_check:main"
 foreman-timeline = "foreman.sim.timeline:main"
 foreman-demo = "foreman.sim.demo:main"
+foreman-unseen = "foreman.sim.unseen:main"
 
 [build-system]
 requires = ["hatchling"]

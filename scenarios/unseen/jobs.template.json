@@ -1,0 +1,10 @@
+{
+  "label": "Unseen jobs (written by <name>, outside the team, on <date>)",
+  "jobs": [
+    {"id": "U1", "instruction": "<job 1 in plain English>"},
+    {"id": "U2", "instruction": "<job 2>"},
+    {"id": "U3", "instruction": "<job 3>"},
+    {"id": "U4", "instruction": "<job 4>"},
+    {"id": "U5", "instruction": "<job 5: something you think Foreman can't do>"}
+  ]
+}

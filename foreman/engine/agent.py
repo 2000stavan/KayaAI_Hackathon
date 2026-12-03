@@ -14,7 +14,7 @@ from typing import Any
 
 from foreman import tools
 from foreman.engine import llm as llm_mod
-from foreman.engine.context import known_ids, snapshot, tool_menu
+from foreman.engine.context import known_emails, known_ids, snapshot, tool_menu
 from foreman.engine.executor import Engine, EngineError
 from foreman.store.db import state_get, state_set
 
@@ -99,10 +99,20 @@ Rules for the plan:
 - Reference ONLY IDs that appear in the snapshot (VEN-.., SUB-..-.., PO-..., A-...., MS-..., MSG-....).
 - To email a vendor: tool send_email, inputs {"to_vendor": "<VEN id>", "about": "<SUB or PO id>", "round": 1}.
   The system writes the text and routes it to the right contact. Every send waits for the PM's approval automatically.
+  That standard text is a CHASE for a late submittal (or a delivery-date check for a PO). For any other purpose
+  (coordination, a question, an activity) write "subject" and "body" yourself, using only facts in the snapshot.
 - After each chase add a wait step: type "wait", tool null, inputs_json "{\\"round\\": 1}", depends_on the chase,
   wait_condition {"kind": "reply_from", "vendor_id": "<VEN id>", "entity": "<same id>", "days": null}.
   Do NOT choose how long to wait or when to chase again: a fixed company policy decides that.
-- To judge schedule risk use compute_impact with {"entity_ids": [...]} (and optionally "slip_days").
+- To tell people about a schedule impact (e.g. our site superintendent, the MEP coordinator, an affected
+  subcontractor): tool notify_external, inputs {"to": ["<email from people>"], "about": "<PO, SUB or activity id>"}.
+  The system writes the message at send time from the computed impact, so leave subject and body out. Use only
+  emails listed under people. It also waits for the PM's approval. Notify only people the impact really affects.
+- To draft (not send) a note or status update: create_draft with {"to": [...], "subject": "...", "body": "..."};
+  write the body only from facts in the snapshot.
+- To judge schedule risk use compute_impact with {"entity_ids": [...]}. The schedule already includes every date
+  in the snapshot (e.g. a PO's new promised_delivery), so do NOT add slip_days for a change that has already been
+  recorded; that would count it twice. Use slip_days only for "what if it slips N more days" questions.
 - To see commitments use list_promises; to read records use the read_* tools.
 - update_log_field may only change status, submitted_sim_date or required_by_sim_date.
 - depends_on lists earlier step numbers (1-based). Steps run in order once their dependencies are done.
@@ -137,7 +147,8 @@ def _check_ids(value: Any, ids: set[str], path: str, errs: list[str]) -> None:
 
 
 def to_engine_steps(raw_steps: list[dict[str, Any]], ids: set[str], first_seq: int = 1,
-                    existing: dict[int, str] | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+                    existing: dict[int, str] | None = None,
+                    emails: set[str] | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     """Convert model steps to engine plan specs. Returns (specs, errors)."""
     specs, errs = [], []
     existing = existing or {}
@@ -154,6 +165,12 @@ def to_engine_steps(raw_steps: list[dict[str, Any]], ids: set[str], first_seq: i
         for k in ("entity_ids",) + ID_INPUT_KEYS:
             if k in inputs and inputs[k] is not None:
                 _check_ids(inputs[k], ids, f"{where} inputs.{k}", errs)
+        for k in ("to", "cc"):   # people may only be addressed by an email that is in the contact list
+            if k in inputs and inputs[k] is not None:
+                addrs = inputs[k] if isinstance(inputs[k], list) else [inputs[k]]
+                for a in addrs:
+                    if emails is not None and a not in emails:
+                        errs.append(f"{where} inputs.{k}: '{a}' is not a known contact email")
         for d in s["depends_on"]:
             if not (1 <= d < seq):
                 errs.append(f"{where}: depends_on {d} must be an earlier step number")
@@ -202,7 +219,7 @@ def plan(eng: Engine, llm: llm_mod.LLM, instruction: str, goal: dict[str, Any], 
         if feedback:
             user += "\n\n## Your previous plan was rejected by the checks. Fix these problems:\n" + feedback
         out = llm_mod.call(eng.conn, llm, purpose="plan", system=PLAN_SYSTEM, schema_name="plan", schema=PLAN_OUT, user=user)
-        specs, errs = to_engine_steps(out["steps"], ids)
+        specs, errs = to_engine_steps(out["steps"], ids, emails=known_emails(eng.conn))
         if not specs:
             errs.append("the plan has no steps")
         if not errs:
@@ -305,7 +322,7 @@ def replan(eng: Engine, llm: llm_mod.LLM, job_id: str, trigger_summary: str, eve
                 errs.append(f"cancel: step {c['seq']} does not exist")
             elif s["status"] in ("done", "cancelled", "failed", "unsupported"):
                 errs.append(f"cancel: step {c['seq']} is already {s['status']} and can't be changed")
-        specs, step_errs = to_engine_steps(out["add"], ids, first_seq=max_seq + 1)
+        specs, step_errs = to_engine_steps(out["add"], ids, first_seq=max_seq + 1, emails=known_emails(eng.conn))
         errs += step_errs
         if not errs:
             if not out["cancel"] and not specs:

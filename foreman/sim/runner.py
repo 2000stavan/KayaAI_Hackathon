@@ -72,6 +72,9 @@ def run(scenario: dict[str, Any], db: Path | str, *, fresh: bool = False) -> dic
         eng.scan_mailbox()
     run_row = eng.conn.execute("SELECT job_id FROM scenario_runs WHERE scenario_id=?", (sid,)).fetchone()
     if run_row is None:
+        # Things that already happened before the job is given (e.g. Job C: the chiller delivery has slipped).
+        for ev in scenario.get("setup_events", []):
+            eng.ingest_event({"sim_day": 0, **ev})
         def record(conn: sqlite3.Connection, job_id: str) -> None:
             conn.execute("INSERT INTO scenario_runs VALUES (?,?,0)", (sid, job_id))
             for e in scenario.get("events", []):
