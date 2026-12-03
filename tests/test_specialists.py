@@ -130,3 +130,17 @@ def test_every_po_gets_an_answer_from_both_specialists(tmp_path) -> None:
     for po in ("PO-118", "PO-119", "PO-120", "PO-121", "PO-122", "PO-123"):
         for tool in specialists.SPECIALISTS:
             assert _ask(eng, tool, {"po_id": po})[1]["status"] == "done", (po, tool)
+
+
+def test_building_the_same_report_twice_reuses_impact_ids(tmp_path) -> None:
+    """Reports are read many times (get_report); that must not mint new IMP ids or grow the impacts table."""
+    from foreman.sim import runner
+    from foreman.config import REPO_ROOT
+
+    card = runner.run(runner.load_scenario(REPO_ROOT / "scenarios" / "DEMO-A.json"), tmp_path / "d.db", fresh=True)
+    eng = Engine.open(tmp_path / "d.db")
+    first = [l["text"] for l in build_report(eng, card["job_id"])["lines"]]
+    n = eng.conn.execute("SELECT COUNT(*) FROM impacts").fetchone()[0]
+    second = [l["text"] for l in build_report(eng, card["job_id"])["lines"]]
+    assert first == second
+    assert eng.conn.execute("SELECT COUNT(*) FROM impacts").fetchone()[0] == n

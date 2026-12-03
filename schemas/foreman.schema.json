@@ -374,6 +374,7 @@
           "properties": {
             "model_calls": { "type": "integer" },
             "input_tokens": { "type": "integer" },
+            "cached_tokens": { "type": "integer" },
             "output_tokens": { "type": "integer" },
             "usd": { "type": "number" },
             "wall_seconds": { "type": "number" }

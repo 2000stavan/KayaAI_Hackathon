@@ -181,15 +181,33 @@ def worst_per_entity(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def record(conn: sqlite3.Connection, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Give results IDs and store them (impacts table). Returns shared-format ImpactResults."""
+    """Give results IDs and store them (impacts table). Returns shared-format ImpactResults.
+
+    Idempotent: a result identical to one already stored (same trigger, inputs and outcome) gets that one's ID back
+    and nothing is written, so building the same report twice gives the same IMP ids and doesn't grow the table.
+    A changed result (new evidence, new schedule) gets a new ID, so the history is kept."""
+    def _key(d: dict[str, Any]) -> str:
+        return json.dumps({k: v for k, v in d.items() if k != "impact_id"}, sort_keys=True)
+
     stored = []
-    with tx(conn):
-        for x in results:
-            res = {k: v for k, v in x.items() if not k.startswith("_")}
-            res["impact_id"] = f"IMP-{next_id(conn, 'impact'):04d}"
-            conn.execute("INSERT INTO impacts VALUES (?,?,?)", (res["impact_id"], res["trigger"]["ref"],
-                                                                json.dumps({**res, "detail": x.get("_detail")})))
-            stored.append(res)
+    pending = []
+    for x in results:
+        res = {k: v for k, v in x.items() if not k.startswith("_")}
+        body = {**res, "detail": x.get("_detail")}
+        key = _key(body)
+        hit = next((json.loads(r[0])["impact_id"] for r in conn.execute(
+            "SELECT json FROM impacts WHERE trigger_ref=? ORDER BY impact_id DESC", (res["trigger"]["ref"],))
+            if _key(json.loads(r[0])) == key), None)
+        res["impact_id"] = hit
+        pending.append((res, body))
+        stored.append(res)
+    if any(r["impact_id"] is None for r, _ in pending):
+        with tx(conn):
+            for res, body in pending:
+                if res["impact_id"] is None:
+                    res["impact_id"] = f"IMP-{next_id(conn, 'impact'):04d}"
+                    conn.execute("INSERT INTO impacts VALUES (?,?,?)", (res["impact_id"], res["trigger"]["ref"],
+                                                                        json.dumps({**body, "impact_id": res["impact_id"]})))
     return stored
 
 

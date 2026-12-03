@@ -191,7 +191,8 @@ def print_scorecard(card: dict[str, Any], title: str = "") -> None:
     ]
     m = card.get("model") or {}
     if m.get("model_calls"):
-        rows.append(("model calls / tokens in / out", f"{m['model_calls']} / {m['input_tokens']:,} / {m['output_tokens']:,}"))
+        rows.append(("model calls / tokens in (cached) / out",
+                     f"{m['model_calls']} / {m['input_tokens']:,} ({m.get('cached_tokens', 0):,}) / {m['output_tokens']:,}"))
         rows.append(("model cost (USD)", f"${m['usd']:.4f} ({m['wall_seconds']} s in model calls)"))
     for label, val in rows:
         print(f"  {label:.<44} {val}")

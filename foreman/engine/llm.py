@@ -209,6 +209,7 @@ def cost_summary(conn, job_id: str | None = None) -> dict[str, Any]:
     calls = [json.loads(r[0]) for r in conn.execute(sql, args)]
     ok = [c for c in calls if c.get("ok")]
     return {"model_calls": len(ok), "input_tokens": sum(c.get("input_tokens", 0) for c in ok),
+            "cached_tokens": sum(c.get("cached_tokens", 0) for c in ok),
             "output_tokens": sum(c.get("output_tokens", 0) for c in ok),
             "usd": round(sum(c.get("usd", 0.0) for c in ok), 6),
             "wall_seconds": round(sum(c.get("latency_ms", 0) for c in ok) / 1000, 2)}
