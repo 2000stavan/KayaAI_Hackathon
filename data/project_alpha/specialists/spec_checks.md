@@ -11,3 +11,7 @@ specialist would check. Format: spec_ref | item | text the quote must contain | 
 | UFGS 26 12 19 | 13.2 kV to 480Y/277 V | 13.2 kV to 480Y/277 V | |
 | UFGS 26 32 15 | 2000 kW rating | 2000 kW | |
 | UFGS 26 32 15 | Sub-base fuel tank | fuel tank | |
+| UFGS 26 33 53 | Modular UPS | Modular UPS | |
+| UFGS 26 33 53 | N+1 redundancy shown | N+1 | |
+| UFGS 23 64 10 | Air-cooled chillers | Air-cooled chiller | |
+| UFGS 23 81 23 | Chilled-water units | Chilled-water | |

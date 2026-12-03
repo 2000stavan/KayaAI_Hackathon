@@ -27,7 +27,7 @@ ICONS = {"approval_requested": "needs you", "approval_decided": "decision", "act
          "promise_extracted": "promise", "promise_status_changed": "promise", "promise_rejected": "rejected",
          "impact_computed": "schedule", "event_received": "event", "step_blocked": "blocked", "retry": "retry",
          "resumed": "restart", "reconciled": "restart", "retried_after_restart": "restart",
-         "citation_blocked": "blocked", "model_called": "model", "duplicate_event_ignored": "duplicate"}
+         "citation_blocked": "blocked", "model_called": "model", "specialist_called": "specialist", "duplicate_event_ignored": "duplicate"}
 
 
 def collect(conn: sqlite3.Connection, job_id: str, until: str | None = None) -> dict[str, Any]:

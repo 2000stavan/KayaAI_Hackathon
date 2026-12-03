@@ -1,5 +1,5 @@
 {
-  "_notice": "Expected answers for the Promise Ledger (P5) on mailbox_seed.jsonl. Hand-written by the team. Quotes are exact substrings of the message body. Date rules: 'by <weekday>' = next occurrence after the message date; 'end of next week' = Thu-Fri of next week (soft); 'end of month' = last 3 working days of that month (soft); 'early next week' = Mon-Wed of next week (soft); 'in N weeks' = message date + 7N calendar days (exact); a bare month-day = that date (exact).",
+  "_notice": "Expected answers for the Promise Ledger (P5) on mailbox_seed.jsonl. Hand-written by the team. Quotes are exact substrings of the message body. Date rules: 'by <weekday>' = next occurrence after the message date; 'next <weekday>' = that weekday of next week, but a soft range from this week's to next week's when the weekday is still ahead this week (said on a Monday); 'end of next week' = Thu-Fri of next week (soft); 'end of month' = last 3 working days of that month (soft); 'early next week' = Mon-Wed of next week (soft); 'in N weeks' = message date + 7N calendar days (exact); a bare month-day = that date (exact).",
   "sim_start": "2027-01-11",
   "promises": [
     {

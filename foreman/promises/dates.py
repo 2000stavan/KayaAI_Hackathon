@@ -2,7 +2,9 @@
 
 Rules (also in data/project_alpha/expected/promises.json):
 - "by Friday" / "Friday" / "on Friday"   -> next occurrence of that weekday AFTER the message date (exact)
-- "next Tuesday"                          -> Tuesday of next week (exact)
+- "next Tuesday"                          -> Tuesday of next week (exact), EXCEPT when that weekday is still
+                                             ahead this week (said on a Monday): people mean either one, so it
+                                             is a soft range from this week's Tuesday to next week's
 - "early next week"                       -> Mon-Wed of next week (soft)
 - "mid next week"                         -> Tue-Thu of next week (soft)
 - "end of next week"                      -> Thu-Fri of next week (soft)
@@ -109,7 +111,10 @@ def parse_due(text: str | None, message_date: str) -> dict | None:
     if re.search(r"\bnext week\b", t):
         return _r(next_mon, next_mon + timedelta(days=4), True)
     if m := re.search(rf"\bnext ({_WD})\b", t):
-        return _exact(next_mon + timedelta(days=WEEKDAYS[m[1]]))
+        wd = WEEKDAYS[m[1]]
+        if wd > msg.weekday():   # "next Tuesday" on a Monday: tomorrow, or a week tomorrow? Don't pick one.
+            return _r(this_mon + timedelta(days=wd), next_mon + timedelta(days=wd), True)
+        return _exact(next_mon + timedelta(days=wd))
     if m := re.search(rf"\b({_MON})\.? (\d{{1,2}})(st|nd|rd|th)?\b", t):
         d = _month_day(MONTHS[m[1]], int(m[2]), msg)
         return _exact(d) if d else None

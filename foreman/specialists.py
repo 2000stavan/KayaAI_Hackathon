@@ -153,8 +153,9 @@ def spec_check_run(conn: sqlite3.Connection, inputs: dict[str, Any], today: str)
              for r in conn.execute("SELECT * FROM po_lines WHERE po_id=? ORDER BY line", (po["po_id"],))]
     for rel, text in _quote_docs(conn, po["po_id"]):
         texts += [(rel, ln.strip(), _doc(rel, ln.strip())) for ln in text.splitlines() if ln.strip()]
-    items, sources = [], [_doc(SPEC_FILE, rules[0][0]), {"type": "spec", "ref": spec}]
+    items, sources = [], [{"type": "spec", "ref": spec}]
     for line, (_, item, must, open_if) in rules:
+        sources.append(_doc(SPEC_FILE, line))   # the checklist row this item comes from
         hit = next(((where, t, s) for where, t, s in texts if must.lower() in t.lower()), None)
         if hit is None:
             status, evidence = "missing", None
@@ -163,7 +164,7 @@ def spec_check_run(conn: sqlite3.Connection, inputs: dict[str, Any], today: str)
         else:
             status, evidence = "meets", hit
         items.append({"item": item, "status": status, "evidence": evidence[1] if evidence else None,
-                      "where": evidence[0] if evidence else None})
+                      "where": evidence[0] if evidence else None, "rule": line})
         if evidence:
             sources.append(evidence[2])
     bad = [i for i in items if i["status"] != "meets"]
@@ -179,7 +180,9 @@ def spec_check_check(conn: sqlite3.Connection, inputs: dict[str, Any], out: dict
     for i in a["items"]:
         if i["status"] == "meets":
             continue
-        srcs = [s for s in out["sources"] if (s.get("locator") or {}).get("quote") == i["evidence"]] or out["sources"][:2]
+        srcs = [_doc(SPEC_FILE, i["rule"]), {"type": "spec", "ref": a["spec_ref"]}]   # what was required
+        if i["evidence"]:   # and what the offer says instead
+            srcs += [s for s in out["sources"] if (s.get("locator") or {}).get("quote") == i["evidence"]]
         what = (f"the offer says \"{i['evidence']}\" ({i['where']})" if i["status"] == "open"
                 else "nothing in the PO or the quote shows it")
         flags.append({"code": "missing_input", "entity": a["po_id"], "specialist": out["specialist"],

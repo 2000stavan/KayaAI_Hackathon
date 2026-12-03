@@ -37,7 +37,9 @@ def _by_quote(eng):
 @pytest.mark.parametrize("text,msg_date,expected", [
     ("by Friday", "2027-01-05", ("2027-01-08", "2027-01-08", False)),
     ("Friday", "2027-01-08", ("2027-01-15", "2027-01-15", False)),          # same weekday -> next week's
-    ("by next Tuesday", "2027-01-07", ("2027-01-12", "2027-01-12", False)),
+    ("by next Tuesday", "2027-01-07", ("2027-01-12", "2027-01-12", False)),   # said Thursday: only one reading
+    ("by next Tuesday", "2027-01-04", ("2027-01-05", "2027-01-12", True)),    # said Monday: tomorrow or a week later
+    ("next Friday", "2027-01-08", ("2027-01-15", "2027-01-15", False)),       # said Friday: next week's
     ("early next week", "2027-01-06", ("2027-01-11", "2027-01-13", True)),
     ("mid next week", "2027-01-06", ("2027-01-12", "2027-01-14", True)),
     ("by end of next week", "2026-12-31", ("2027-01-07", "2027-01-08", True)),

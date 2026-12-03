@@ -113,3 +113,20 @@ def test_a_search_that_finds_nothing_is_still_reported_with_what_it_searched(tmp
     assert "no matching emails" in line["text"]
     assert {(s["type"], s["ref"]) for s in line["sources"]} == {("vendor", "VEN-07"), ("po", "PO-118")}
     assert not any(f["code"] == "citation_blocked" for f in rep.get("flags", []))
+
+
+def test_spec_item_with_no_evidence_is_missing_and_cites_its_own_checklist_row(tmp_path) -> None:
+    eng = _engine(tmp_path)
+    _, step = _ask(eng, "spec_check_specialist", {"po_id": "PO-121"})   # UPS: nothing on the PO shows N+1
+    [flag] = step["result"]["flags"]
+    assert '"N+1 redundancy shown" is missing' in flag["message"]
+    quotes = [(s.get("locator") or {}).get("quote", "") for s in flag["sources"]]
+    assert any("N+1 redundancy shown" in q for q in quotes)
+    assert all(citations.check_source(eng.conn, s) == [] for s in flag["sources"])
+
+
+def test_every_po_gets_an_answer_from_both_specialists(tmp_path) -> None:
+    eng = _engine(tmp_path)
+    for po in ("PO-118", "PO-119", "PO-120", "PO-121", "PO-122", "PO-123"):
+        for tool in specialists.SPECIALISTS:
+            assert _ask(eng, tool, {"po_id": po})[1]["status"] == "done", (po, tool)
