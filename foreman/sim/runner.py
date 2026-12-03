@@ -140,6 +140,8 @@ def scorecard(eng: Engine, job_id: str, scenario: dict[str, Any] | None = None) 
 
     report = build_report(eng, job_id)
     card["report_lines"] = [l["text"] for l in report["lines"]]
+    from foreman.engine.llm import cost_summary
+    card["model"] = cost_summary(c)
     card["outbound"] = [{"date": m["sim_date"], "to": json.loads(m["to_json"]), "subject": m["subject"]} for m in c.execute(
         "SELECT sim_date, to_json, subject FROM mail_messages WHERE direction='out' AND action_key IS NOT NULL ORDER BY sim_date, message_id")]
     card["promise_status_counts"] = {}
@@ -187,6 +189,10 @@ def print_scorecard(card: dict[str, Any], title: str = "") -> None:
         ("tool retries", card["retries"]), ("duplicate events ignored", card["duplicate_events_ignored"]),
         ("follow-ups added (D-18)", card["follow_ups_added"]), ("escalated / blocked steps", card["escalations"]),
     ]
+    m = card.get("model") or {}
+    if m.get("model_calls"):
+        rows.append(("model calls / tokens in / out", f"{m['model_calls']} / {m['input_tokens']:,} / {m['output_tokens']:,}"))
+        rows.append(("model cost (USD)", f"${m['usd']:.4f} ({m['wall_seconds']} s in model calls)"))
     for label, val in rows:
         print(f"  {label:.<44} {val}")
     for f in card["failures"]:

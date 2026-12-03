@@ -80,6 +80,19 @@ ANSWER_FORMATS = {"read_submittal_log": _fmt_submittals, "read_mailbox": _fmt_ma
                   "read_vendors": _fmt_vendors, "list_promises": _fmt_promises, "read_spec_index": _fmt_specs}
 
 
+_INPUT_SOURCE = {"vendor_id": "vendor", "po_id": "po", "submittal_id": "submittal", "activity_id": "activity", "spec_ref": "spec"}
+_PREFIX_SOURCE = (("SUB-", "submittal"), ("PO-", "po"), ("A-", "activity"), ("VEN-", "vendor"))
+
+
+def _searched_for(conn, inputs: dict[str, Any]) -> list[dict[str, Any]]:
+    """Sources for a search that found nothing: the real records it searched for (so "none found" is still cited)."""
+    out = [{"type": t, "ref": inputs[k]} for k, t in _INPUT_SOURCE.items() if isinstance(inputs.get(k), str)]
+    e = inputs.get("entity_id")
+    if isinstance(e, str):
+        out += [{"type": t, "ref": e} for p, t in _PREFIX_SOURCE if e.startswith(p)][:1]
+    return [s for s in out if not citations.check_source(conn, s)]
+
+
 def _entities(eng: Engine, job_id: str) -> list[str]:
     seen: list[str] = []
     for s in eng.steps_dicts(job_id):
@@ -113,6 +126,8 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
             continue
         rows = (s.get("result") or {}).get("rows") or []
         text, srcs = ANSWER_FORMATS[s["tool"]](rows)
+        if not rows:
+            srcs = _searched_for(conn, s["inputs"])
         if text:
             add("info", f"{s['title']}: {text}", srcs)
 

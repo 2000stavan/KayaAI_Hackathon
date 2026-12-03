@@ -102,3 +102,14 @@ def test_a_po_that_isnt_due_yet_is_not_late(tmp_path) -> None:
     exp = expected_slip(eng.conn, build_graph(eng.conn), "PO-118", eng.today)
     assert exp["slip"] == {"min": 0, "likely": 0, "max": 0}
     assert "isn't due until" in exp["why"]
+
+
+def test_a_search_that_finds_nothing_is_still_reported_with_what_it_searched(tmp_path) -> None:
+    eng = _engine(tmp_path)
+    job = eng.submit_job("any mail about PO-118?", [{"type": "query", "title": "Read mailbox for PO-118 and Kestrel",
+                                                     "tool": "read_mailbox", "inputs": {"vendor_id": "VEN-07", "entity_id": "PO-118"}}])
+    rep = build_report(eng, job)
+    line = next(l for l in rep["lines"] if l["text"].startswith("Read mailbox for PO-118 and Kestrel"))
+    assert "no matching emails" in line["text"]
+    assert {(s["type"], s["ref"]) for s in line["sources"]} == {("vendor", "VEN-07"), ("po", "PO-118")}
+    assert not any(f["code"] == "citation_blocked" for f in rep.get("flags", []))
