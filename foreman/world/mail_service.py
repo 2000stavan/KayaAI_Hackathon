@@ -15,6 +15,7 @@ import sqlite3
 from typing import Any
 
 from foreman.store.db import next_id, tx
+from foreman.world import real_mail
 
 
 class ToolFailure(RuntimeError):
@@ -67,6 +68,10 @@ def send(conn: sqlite3.Connection, action_key: str, payload: dict[str, Any], sim
              json.dumps(payload.get("cc", [])), payload.get("subject", ""), payload.get("body", ""),
              payload.get("in_reply_to"), "[]"),
         )
+        if real_mail.enabled():   # outbox row commits with the send (optional real copy to the test inbox)
+            real_mail.queue(conn, mid)
+    if real_mail.enabled():
+        real_mail.flush(conn)
     return {**lookup(conn, action_key), "already_sent": False}
 
 

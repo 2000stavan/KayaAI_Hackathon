@@ -31,7 +31,7 @@ from foreman.promises.extract import Extractor
 from foreman.sim import clock
 from foreman.store import audit
 from foreman.store.db import connect, next_id, state_get, state_set, tx
-from foreman.world import handlers, mail_service
+from foreman.world import handlers, mail_service, real_mail
 from foreman.world.handlers import ToolInputError
 from foreman.world.loader import load_into_db, read_dataset
 from foreman.world.mail_service import ToolFailure
@@ -822,6 +822,8 @@ class Engine:
 
     def process_today(self, scheduled: list[dict[str, Any]] | None = None) -> None:
         """Everything due today: events, blocked retries, waits, runnable steps. Safe to re-run after a crash."""
+        if real_mail.enabled():
+            real_mail.flush(self.conn)   # anything a crash left in the real-mail outbox
         for ev in scheduled or []:
             self.ingest_event(ev)
         self._evaluate_promises()   # promises can break or be kept today

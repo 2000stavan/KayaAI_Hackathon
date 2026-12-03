@@ -84,6 +84,8 @@ alone and read every email for promises (about $0.13, about 90 s).
 | `uv run foreman-demo --pace 2` / `--resume` | Same for the demo |
 | `uv run foreman-timeline --db demo.db --job JOB-0001 [--until 2027-01-14] [--html t.html]` | What Foreman knew, day by day |
 | `uv run foreman-unseen scenarios/unseen/jobs.json` | Run jobs written by someone outside the team, once each (live model) |
+| `uv run foreman-dashboard [--db demo.db]` | **Live PM dashboard** at http://127.0.0.1:8765: what needs you, schedule risk, the plan, promises with their quotes, specialists, mail and activity. Read-only (never runs a step), refreshes itself as things happen. `--html page.html` writes a snapshot instead |
+| `uv run foreman-mail test` / `status` / `poll` | **Real email round trip** (optional): send a test email, show the outbox, read replies. See below |
 | `uv run foreman-load --check` | Validate the dataset's cross-references |
 | `uv run foreman-mcp` | Start the MCP server (stdio) |
 
@@ -157,9 +159,20 @@ wording. Code decides everything that has to be right every time:
 | Specialists checked, not trusted | A specialist's answer is rejected if it breaks its output schema (e.g. P10 > P50) or cites anything that isn't there word for word. Its answer is then compared with the records: Kestrel quoted 32 weeks, the lead-time specialist says 36-56, so both are shown and a person decides |
 | Honest confidence | Calculated from checks, with a `basis` you can read. Promises: quote verbatim (required), exact date 1.0 / range 0.75 / no date 0.4, linked by ID 1.0 / by vendor and description 0.8 / unlinked 0.4, known sender 1.0 / unknown 0.7. Score = product. ≥ 0.80 high, 0.50–0.79 medium (flagged), < 0.50 goes to a person |
 
-**Honesty note:** the mailbox is simulated inside the same database. Duplicates are blocked by action keys at the
-mail boundary; a real email provider would also need a transactional outbox and a send that's safe to repeat
-(roadmap).
+**Honesty note:** the mailbox is simulated inside the same database, and duplicates are blocked by action keys at
+that boundary. **Real email is optional** (below): approved emails are also sent for real through an outbox row that
+commits with the send. A crash between SMTP accepting a message and the outbox being marked sent can send it twice;
+both copies carry the same Message-ID (from the action key), so the mailbox can drop the copy. That is at-least-once
+with a dedupe key, not exactly-once.
+
+### Real email round trip (optional)
+
+Off unless `FOREMAN_REAL_EMAIL_TO`, `FOREMAN_SMTP_USER` and `FOREMAN_SMTP_PASSWORD` are set in `.env` (a test Gmail
+with an app password works). Then every approved email is **also** sent for real, but **only ever to
+`FOREMAN_REAL_EMAIL_TO`**, never to the fictional vendor address; the body says who it was meant for. Reply to it
+from your phone as the vendor: `advance_clock` (or `uv run foreman-mail poll`) reads replies that answer one of
+Foreman's own emails, ignores everything else in the inbox, and feeds each in as that vendor's email, so its promise
+is extracted and the plan carries on. `uv run foreman-mail test` checks the settings.
 
 ---
 
@@ -269,7 +282,8 @@ offline runs and tests. It is not a recording of a real model run, and says so.
 
 ## Limitations
 
-- The mailbox, portal and PO system are simulated (exactly-once is enforced at a simulated mail boundary).
+- The mailbox, portal and PO system are simulated (exactly-once is enforced at a simulated mail boundary). Real
+  email is optional and goes to one test inbox only; it is at-least-once with a dedupe Message-ID.
 - The schedule uses working days (Mon–Fri, no holidays) and finish-to-start links only. Activity progress isn't
   re-statused as the simulation runs; instead each report works out, in code, how late every item still waiting to
   arrive now is (from the vendor's latest live promise window, or "still not here today" when the promise broke) and

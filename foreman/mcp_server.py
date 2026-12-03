@@ -266,6 +266,12 @@ def advance_clock(days: int = 1) -> dict[str, Any]:
     if days < 1 or days > 60:
         raise ToolError("days must be between 1 and 60")
     eng = get_engine()
+    from foreman.world import real_mail
+    if real_mail.enabled():   # replies from the real test inbox arrive like any vendor email
+        try:
+            real_mail.poll(eng)
+        except Exception:   # noqa: BLE001 - mail being down must not stop the clock
+            pass
     before = eng.today
     seq0 = eng.conn.execute("SELECT COALESCE(MAX(seq),0) FROM audit_log").fetchone()[0]
     if clock.processed_through(eng.conn) != eng.today:

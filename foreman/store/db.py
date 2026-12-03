@@ -15,6 +15,7 @@ from pathlib import Path
 from foreman.world.loader import WORLD_SCHEMA
 
 STATE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS real_outbox (message_id TEXT PRIMARY KEY, status TEXT NOT NULL, sent_at TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sim_clock (
   id INTEGER PRIMARY KEY CHECK (id = 1), start_date TEXT NOT NULL, today TEXT NOT NULL,
