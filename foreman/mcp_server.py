@@ -336,6 +336,8 @@ MCP_TOOL_NAMES = [
 
 
 def main() -> None:
+    from foreman.world import real_mail
+    real_mail.activate()   # the live demo is the only place real email may go out
     server.run("stdio")
 
 

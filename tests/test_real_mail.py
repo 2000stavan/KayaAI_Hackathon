@@ -40,6 +40,7 @@ def on(monkeypatch):
     monkeypatch.setenv("FOREMAN_SMTP_USER", "foreman.demo@example.com")
     monkeypatch.setenv("FOREMAN_SMTP_PASSWORD", "app-password")
     FakeSMTP.sent, FakeSMTP.fail = [], False
+    monkeypatch.setattr(real_mail, "ACTIVE", True)
     monkeypatch.setattr(real_mail.smtplib, "SMTP_SSL", lambda *a, **k: FakeSMTP())
 
 
@@ -49,6 +50,17 @@ def _approved_chase(tmp_path: Path) -> tuple[Engine, str]:
     [apr] = eng.approvals_dicts(job)
     eng.decide_approval(apr["approval_id"], "approve")
     return eng, job
+
+
+def test_settings_alone_do_not_send_from_tests_or_scenarios(tmp_path, monkeypatch) -> None:
+    """A .env with mail settings must not make the test suite or scenario runs send real email."""
+    monkeypatch.setenv("FOREMAN_REAL_EMAIL_TO", INBOX)
+    monkeypatch.setenv("FOREMAN_SMTP_USER", "foreman.demo@example.com")
+    monkeypatch.setenv("FOREMAN_SMTP_PASSWORD", "app-password")
+    monkeypatch.setattr(real_mail, "ACTIVE", False)
+    eng, _ = _approved_chase(tmp_path)
+    assert not real_mail.enabled()
+    assert eng.conn.execute("SELECT COUNT(*) FROM real_outbox").fetchone()[0] == 0
 
 
 def test_off_by_default_nothing_is_queued(tmp_path, monkeypatch) -> None:

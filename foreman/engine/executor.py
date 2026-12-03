@@ -55,6 +55,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _wait_what(c: dict[str, Any]) -> str:
+    """'a reply from VEN-07 about SUB-26-05' (not 'reply from' with nothing after it)."""
+    if c.get("kind") == "days_elapsed":
+        return f"{c.get('days') or 1} working day(s) to pass"
+    what = {"reply_from": "a reply", "document_received": "a document"}.get(c.get("kind"), str(c.get("kind", "")).replace("_", " "))
+    return what + (f" from {c['vendor_id']}" if c.get("vendor_id") else "") + (f" about {c['entity']}" if c.get("entity") else "")
+
+
 class EngineError(ValueError):
     """A request the caller can fix (unknown ID, wrong state). The MCP layer turns it into ToolError."""
 
@@ -517,7 +525,7 @@ class Engine:
             self._set_meta(step["step_id"], meta)
             self._set_status(step["step_id"], "waiting")
             audit.write(self.conn, "step_started",
-                        f"Waiting for {filled['condition']['kind'].replace('_', ' ')} until {filled['deadline_sim_date']} "
+                        f"Waiting for {_wait_what(filled['condition'])} until {filled['deadline_sim_date']} "
                         f"(policy D-18, then {filled['on_timeout']['action'].replace('_', ' ')}).",
                         job_id=step["job_id"], step_id=step["step_id"], data={"wait": filled})
         self._check_wait(self._step_row(step["step_id"]))

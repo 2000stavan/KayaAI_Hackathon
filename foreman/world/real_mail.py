@@ -42,6 +42,15 @@ import foreman.config  # noqa: F401  (loads .env, so the settings below are seen
 
 DOMAIN = "foreman.invalid"   # Message-ID domain; never a real host
 
+# Real email also needs the PROCESS to opt in: only the MCP server (the live demo) and `foreman-mail` call activate().
+# Tests, scenario runs and the offline demo never do, so a .env with mail settings can't make them send real email.
+ACTIVE = False
+
+
+def activate() -> None:
+    global ACTIVE
+    ACTIVE = True
+
 
 def settings() -> dict[str, Any] | None:
     """The real-mail settings, or None when real email is off (the default)."""
@@ -53,7 +62,7 @@ def settings() -> dict[str, Any] | None:
 
 
 def enabled() -> bool:
-    return settings() is not None
+    return ACTIVE and settings() is not None
 
 
 def message_id_for(msg_id: str, action_key: str) -> str:
@@ -198,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
                          "poll: read replies into the engine")
     ap.add_argument("--db", default=str(load_config().db_path))
     args = ap.parse_args(argv)
+    activate()
     cfg = settings()
     if not cfg:
         print("Real email is off. Set FOREMAN_REAL_EMAIL_TO, FOREMAN_SMTP_USER and FOREMAN_SMTP_PASSWORD in .env.")

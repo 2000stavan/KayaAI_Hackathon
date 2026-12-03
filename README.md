@@ -172,7 +172,8 @@ with an app password works). Then every approved email is **also** sent for real
 `FOREMAN_REAL_EMAIL_TO`**, never to the fictional vendor address; the body says who it was meant for. Reply to it
 from your phone as the vendor: `advance_clock` (or `uv run foreman-mail poll`) reads replies that answer one of
 Foreman's own emails, ignores everything else in the inbox, and feeds each in as that vendor's email, so its promise
-is extracted and the plan carries on. `uv run foreman-mail test` checks the settings.
+is extracted and the plan carries on. `uv run foreman-mail test` checks the settings. Real email only ever goes out from the MCP server
+(the live demo) and `foreman-mail`: tests, scenario runs and `foreman-demo` stay offline even with these settings in `.env`.
 
 ---
 
