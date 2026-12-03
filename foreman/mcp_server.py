@@ -197,15 +197,15 @@ def get_promises(job_id: str | None = None,
 def get_impact(entity_id: str | None = None, promise_id: str | None = None,
                slip_days: dict[str, int] | int | None = None) -> dict[str, Any]:
     """Schedule impact (critical path) of a submittal, PO or activity slipping: days past each milestone's target,
-    float before the target, and the chain of activities. With promise_id, the slip is how late that promise is.
+    float before the target, and the chain of activities. Without slip_days, the slip is what the evidence implies
+    today: the promise's date window (promise_id, or the item's latest live promise), or "still not here today".
     slip_days may be a number or {min, likely, max}."""
     eng = get_engine()
-    from foreman.calendar import working_days_between
     from foreman.impact.graph import build_graph
-    from foreman.impact.slip import ImpactInputError, analyze, rank, record
+    from foreman.impact.slip import ImpactInputError, analyze, expected_slip, rank, record
     from foreman.promises.ledger import list_promises
 
-    trigger = None
+    trigger, p = None, None
     if promise_id:
         p = next((x for x in list_promises(eng.conn) if x["promise_id"] == promise_id), None)
         if p is None:
@@ -213,13 +213,19 @@ def get_impact(entity_id: str | None = None, promise_id: str | None = None,
         entity_id = p["entity"]["id"]
         if not entity_id:
             raise ToolError(f"Promise {promise_id} isn't linked to a submittal or PO")
-        if slip_days is None and p["status"] == "broken" and p["due"]:
-            slip_days = max(1, working_days_between(p["due"]["latest"], eng.today))
         trigger = {"type": "promise", "ref": promise_id}
     if not entity_id:
         raise ToolError("Give entity_id or promise_id")
+    g = build_graph(eng.conn)
+    soft = None
+    if slip_days is None:
+        exp = expected_slip(eng.conn, g, entity_id, eng.today, promise=p)
+        if exp:
+            slip_days, soft = exp["slip"], exp["soft"]
+            if exp["promise"] and trigger is None:
+                trigger = {"type": "promise", "ref": exp["promise"]["promise_id"]}
     try:
-        res = rank(analyze(build_graph(eng.conn), entity_id, slip_days, trigger=trigger or {"type": "manual", "ref": entity_id}))
+        res = rank(analyze(g, entity_id, slip_days, trigger=trigger or {"type": "manual", "ref": entity_id}, soft=soft))
     except ImpactInputError as e:
         raise ToolError(str(e)) from e
     if not res:

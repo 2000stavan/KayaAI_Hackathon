@@ -266,8 +266,10 @@ offline runs and tests. It is not a recording of a real model run, and says so.
 ## Limitations
 
 - The mailbox, portal and PO system are simulated (exactly-once is enforced at a simulated mail boundary).
-- The schedule uses working days (Mon–Fri, no holidays), finish-to-start links only, and isn't re-statused as
-  the simulation runs; slips come in as events or promises.
+- The schedule uses working days (Mon–Fri, no holidays) and finish-to-start links only. Activity progress isn't
+  re-statused as the simulation runs; instead each report works out, in code, how late every item still waiting to
+  arrive now is (from the vendor's latest live promise window, or "still not here today" when the promise broke) and
+  pushes that slip through the critical path, saying how far each milestone moves because of that item.
 - A vendor reply only updates the submittal log when it arrives as a document; reading status out of free-text
   replies is not built.
 - Only running jobs get automatic follow-ups for a broken promise; a finished job reports it instead.

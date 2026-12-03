@@ -293,7 +293,8 @@
       "jamie.ortiz@halcyon.example.com"
     ],
     "report_contains": [
-      "Schedule risk #1: SUB-26-05 is on the critical path"
+      "Schedule risk #1: SUB-26-05 (on the critical path to MS-HALL1-RFS): Kestrel Switchgear (fictional) promised",
+      "so it arrives 6-7 working day(s) later than the schedule assumes. MS-ENERGIZE moves 6-7 working day(s) later (likely 6), to 3-4 past its target 2027-04-29"
     ]
   }
 }

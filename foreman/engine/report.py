@@ -18,7 +18,7 @@ from foreman.engine import llm as llm_mod
 from foreman.engine.agent import SYSTEM_BASE, capabilities_missing
 from foreman.engine.executor import Engine
 from foreman.impact.graph import build_graph, node_for_entity
-from foreman.impact.slip import analyze, record
+from foreman.impact.slip import analyze, expected_slip, fmt_range, record
 from foreman.promises.ledger import list_promises
 from foreman.trust import citations, confidence
 
@@ -209,36 +209,86 @@ def facts(eng: Engine, job_id: str) -> list[dict[str, Any]]:
                 [{"type": "submittal", "ref": d["entity_id"]}] if conn.execute(
                     "SELECT 1 FROM submittals WHERE submittal_id=?", (d["entity_id"],)).fetchone() else [])
 
-    # Schedule risk: float before each milestone target for the job's submittals and POs (no slip assumed).
+    # Schedule risk: for each of the job's submittals and POs, the slip the evidence now implies (latest live
+    # promise, or "still not here today"), pushed through the Impact Graph against each milestone target.
     g = build_graph(conn)
+
+    def _effect(x: dict[str, Any]) -> dict[str, Any]:
+        """What THIS item's slip does to one milestone: how far it moves the forecast, and how much of the
+        milestone's lateness past its target it is responsible for (other work may already make it late)."""
+        d, t = x["_detail"], g.targets[x["milestone"]]
+        moved = {k: d["ef_after"][k] - d["ef_before"] for k in ("min", "likely", "max")}
+        past = {k: max(0, d["ef_after"][k] - t) for k in moved}
+        caused = {k: max(0, min(moved[k], past[k])) for k in moved}
+        return {"x": x, "moved": moved, "past": past, "caused": caused, "already": max(0, d["ef_before"] - t)}
+
     risks = []
     for e in ents:
         if node_for_entity(g, e) is None:
             continue
-        res = analyze(g, e, 0, trigger={"type": "manual", "ref": e})
+        exp = expected_slip(conn, g, e, eng.today)
+        slip = exp["slip"] if exp else {"min": 0, "likely": 0, "max": 0}
+        trigger = ({"type": "promise", "ref": exp["promise"]["promise_id"]} if exp and exp["promise"]
+                   else {"type": "manual", "ref": e})
+        res = analyze(g, e, slip, trigger=trigger, soft=bool(exp and exp["soft"]))
         if res:
-            worst = min(res, key=lambda r: r["float_before_days"])
-            risks.append(worst)
+            effs = [_effect(x) for x in res]
+            top = max(effs, key=lambda f: (f["caused"]["likely"], f["moved"]["likely"], -f["x"]["float_before_days"]))
+            moving = sorted((f for f in effs if f["moved"]["max"] > 0), key=lambda f: g.targets[f["x"]["milestone"]])
+            risks.append((top["x"], e, exp, top, moving))
     if risks:
-        stored = record(conn, sorted(risks, key=lambda r: r["float_before_days"]))
+        risks.sort(key=lambda t: (-t[3]["caused"]["likely"], -t[3]["moved"]["likely"],
+                                  t[0]["float_before_days"] - t[0]["slip_input_days"]["max"], t[1]))
+        stored = record(conn, [t[0] for t in risks])
         shown_info, rest = 0, []
-        for i, r in enumerate(stored, start=1):
+        for i, (r, (_, ent, exp, top, moving)) in enumerate(zip(stored, risks), start=1):
+            r["_entity"] = ent
             crit = "is on the critical path to" if r["on_critical_path"] else "feeds"
-            cat = "at_risk" if r["on_critical_path"] or r["float_before_days"] <= 5 else "info"
+            slip, fl = r["slip_input_days"], r["float_before_days"]
+            left = fl - slip["max"]
+            if slip["max"] > 0:
+                cat = "at_risk" if top["caused"]["max"] > 0 or 0 <= left <= 5 else "info"
+            else:
+                cat = "at_risk" if r["on_critical_path"] or fl <= 5 else "info"
             if cat == "info":
                 if shown_info >= MAX_INFO_RISKS:   # keep the report readable: summarise the comfortable ones
                     rest.append(r)
                     continue
                 shown_info += 1
-            fl = r["float_before_days"]
-            margin = (f"with {fl} working day(s) of float before the target; any further slip beyond that delays the milestone"
-                      if fl >= 0 else f"and is already {-fl} working day(s) behind the target")
-            add(cat, f"Schedule risk #{i}: {r['trigger']['ref']} {crit} {r['milestone']}, {margin} ({r['impact_id']}).",
-                r["sources"], r["confidence"])
+            srcs = r["sources"] + ([{"type": "promise", "ref": exp["promise"]["promise_id"]}]
+                                   if exp and exp["promise"] else [])
+            if slip["max"] > 0:
+                chain = " -> ".join(c["node"] for c in r["chain"])
+                parts = []
+                for f in moving:
+                    m, target = f["x"]["milestone"], g.target_dates[f["x"]["milestone"]]
+                    likely = f" (likely {f['moved']['likely']})" if f["moved"]["min"] != f["moved"]["max"] else ""
+                    if f["past"]["max"] > 0:
+                        was = f"; it was already {f['already']} behind before this" if f["already"] else ""
+                        parts.append(f"{m} moves {fmt_range(f['moved'])} working day(s) later{likely}, to "
+                                     f"{fmt_range(f['past'])} past its target {target}{was}")
+                    else:
+                        parts.append(f"{m} moves {fmt_range(f['moved'])} working day(s) later{likely} but still meets "
+                                     f"its target {target}")
+                if parts:
+                    effect = "; ".join(parts)
+                elif left >= 0:
+                    effect = f"No milestone moves: {r['milestone']} still has {left} working day(s) of float left"
+                else:
+                    effect = "No milestone moves because of it: other work is driving the schedule"
+                cp = f" (on the critical path to {r['milestone']})" if r["on_critical_path"] else ""
+                add(cat, f"Schedule risk #{i}: {ent}{cp}: {exp['why']}, so it arrives {fmt_range(slip)} working day(s) later "
+                         f"than the schedule assumes. {effect}. Path: {chain} ({r['impact_id']}).",
+                    srcs, r["confidence"])
+            else:
+                margin = (f"with {fl} working day(s) of float before the target; any further slip beyond that delays the milestone"
+                          if fl >= 0 else f"and is already {-fl} working day(s) behind the target")
+                add(cat, f"Schedule risk #{i}: {ent} {crit} {r['milestone']}, {margin} ({r['impact_id']}).",
+                    srcs, r["confidence"])
         if rest:
             lo, hi = min(r["float_before_days"] for r in rest), max(r["float_before_days"] for r in rest)
             add("info", f"{len(rest)} more item(s) checked have plenty of float ({lo} to {hi} working days): "
-                        + ", ".join(r["trigger"]["ref"] for r in rest) + ".",
+                        + ", ".join(r["_entity"] for r in rest) + ".",
                 [s for r in rest for s in r["sources"]], confidence.minimum([r["confidence"] for r in rest]))
     return out
 

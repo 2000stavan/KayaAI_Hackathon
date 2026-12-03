@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import sqlite3
 import subprocess
 import sys
@@ -238,23 +237,31 @@ def test_hard_kill_at_each_point_then_resume(tmp_path, point, recovery) -> None:
 
 
 def test_real_sigkill_mid_send(tmp_path) -> None:
-    """A genuine SIGKILL from outside, timed by watching the database (what Ctrl+C on camera does)."""
+    """A genuine hard kill from outside, timed by watching the database (what Ctrl+C on camera does).
+    proc.kill() is SIGKILL on POSIX and TerminateProcess on Windows (which has no SIGKILL)."""
     db = tmp_path / "sig.db"
     env = {**os.environ, "FOREMAN_RETRY_SCALE": "0", "FOREMAN_PACE_SECONDS": "1"}
     env.pop("FOREMAN_CRASH_AT", None)
+    # Output goes to DEVNULL: an unread pipe can fill up and stall the child.
     proc = subprocess.Popen([sys.executable, "-m", "foreman.sim.runner", str(SCEN / "S7.json"), "--db", str(db),
-                             "--fresh", "--json"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                             "--fresh", "--json"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.time() + 60
     killed = False
     while time.time() < deadline and proc.poll() is None:
-        try:
-            c = sqlite3.connect(db, timeout=1)
-            hit = c.execute("SELECT 1 FROM audit_log WHERE type='action_intended'").fetchone()
-            c.close()
-        except sqlite3.Error:
-            hit = None
+        hit = None
+        if db.exists():
+            # Read-only and only once the runner has created the file: opening (or creating) it earlier makes
+            # the runner's --fresh delete fail on Windows, where an open file can't be removed.
+            try:
+                c = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True, timeout=1)
+                try:
+                    hit = c.execute("SELECT 1 FROM audit_log WHERE type='action_intended'").fetchone()
+                finally:
+                    c.close()
+            except sqlite3.Error:
+                hit = None
         if hit:
-            proc.send_signal(signal.SIGKILL)
+            proc.kill()
             killed = True
             break
         time.sleep(0.05)

@@ -49,7 +49,31 @@ def test_broken_promise_gets_an_impact(tmp_path) -> None:
     kestrel = next(p for p in eng.conn.execute("SELECT promise_id, json FROM promises")
                    if json.loads(p[1])["quote"] == "we will have the revised shop drawings to you by Friday")
     imp = by_trigger[kestrel[0]]
-    assert imp["chain"][0]["node"] == "SUB-26-05" and imp["slip_input_days"]["likely"] == 1   # 1 working day past 8 Jan
+    # The slip is measured against what the SCHEDULE assumes, not the promise date: on the data date (11 Jan) the
+    # schedule already has the drawings starting review today, so a promise broken on 8 Jan adds 0 days yet.
+    assert imp["chain"][0]["node"] == "SUB-26-05" and imp["slip_input_days"]["likely"] == 0
+
+
+def test_expected_slip_follows_the_evidence(tmp_path) -> None:
+    """Promise window -> slip range; broken or no promise -> 'not here today'; received -> none."""
+    from foreman.impact.graph import build_graph
+    from foreman.impact.slip import analyze, expected_slip
+
+    eng = _eng(tmp_path)
+    g = build_graph(eng.conn)
+    kestrel = next(json.loads(p[0]) for p in eng.conn.execute("SELECT json FROM promises")
+                   if json.loads(p[0])["quote"] == "we will have the revised shop drawings to you by Friday")
+    # Broken promise, still not here on 19 Jan (working day 6): 6 days later than the schedule assumes.
+    exp = expected_slip(eng.conn, g, "SUB-26-05", "2027-01-19", promise=kestrel)
+    assert exp["slip"] == {"min": 6, "likely": 6, "max": 6} and not exp["soft"]
+    # A live soft promise for 18-20 Jan, seen on 19 Jan: arrives on working day 6 or 7.
+    soft = {**kestrel, "status": "at_risk", "due": {"earliest": "2027-01-18", "latest": "2027-01-20", "soft": True}}
+    exp = expected_slip(eng.conn, g, "SUB-26-05", "2027-01-19", promise=soft)
+    assert exp["slip"] == {"min": 6, "likely": 6, "max": 7} and exp["soft"]
+    res = {r["milestone"]: r for r in analyze(g, "SUB-26-05", exp["slip"])}
+    assert res["MS-ENERGIZE"]["milestone_delay_days"] == {"min": 3, "likely": 3, "max": 4}   # 3 days of float
+    # Already received (under review) -> nothing is still waiting to arrive.
+    assert expected_slip(eng.conn, g, "SUB-26-10", "2027-01-19") is None
 
 
 def test_broken_promise_adds_a_follow_up_to_a_job_that_stopped_watching(tmp_path) -> None:

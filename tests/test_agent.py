@@ -202,7 +202,8 @@ def test_report_without_model(eng) -> None:
     assert any("we will have the revised shop drawings to you by Friday" in t and "broken" in t for t in texts)
     risks = [t for t in texts if t.startswith("Schedule risk")]
     assert risks[0].startswith("Schedule risk #1: SUB-26-05 is on the critical path")
-    assert any("SUB-26-09" in t for t in risks[1:])                       # lighting ranks below switchgear
+    below = risks[1:] + [t for t in texts if "more item(s) checked have plenty of float" in t]
+    assert any("SUB-26-09" in t for t in below)                           # lighting ranks below switchgear
     assert any("Phone the vendor" in t for t in texts)                    # can't-do is reported, not hidden
     assert all(l["sources"] for l in rep["lines"] if l["category"] in ("done", "at_risk", "waiting", "info"))
     assert rep["cost"]["model_calls"] == 2 and rep["pending_approvals"] == []

@@ -669,24 +669,26 @@ class Engine:
     def _on_broken(self, p: dict[str, Any]) -> None:
         """FR-14: a broken promise gets its schedule impact computed, and any running job that cares about it
         gets a follow-up (unless a wait is already watching it; then D-18 times that wait out instead)."""
-        from foreman.calendar import working_days_between
-        from foreman.impact.graph import build_graph, node_for_entity
-        from foreman.impact.slip import analyze, record
+        from foreman.impact.graph import build_graph
+        from foreman.impact.slip import analyze, expected_slip, record
 
         eid = p["entity"]["id"]
         if not eid:
             return
-        late = max(1, working_days_between(p["due"]["latest"], self.today)) if p["due"] else 1
         g = build_graph(self.conn)
-        if node_for_entity(g, eid):
-            res = analyze(g, eid, late, trigger={"type": "promise", "ref": p["promise_id"]}, soft=False)
+        # Slip measured against what the SCHEDULE assumes (not against the promise date): it isn't here today.
+        exp = expected_slip(self.conn, g, eid, self.today, promise=p)
+        if exp:   # FR-14: always recorded, even when the schedule already allows for it (slip 0)
+            late = exp["slip"]["likely"]
+            res = analyze(g, eid, exp["slip"], trigger={"type": "promise", "ref": p["promise_id"]}, soft=False)
             if res:
                 worst = max(res, key=lambda r: (r["milestone_delay_days"]["likely"], -r["float_before_days"]))
                 stored = record(self.conn, [worst])[0]
                 with tx(self.conn):
                     audit.write(self.conn, "impact_computed",
-                                f"{p['promise_id']} broke: {eid} is now at least {late} working day(s) past the promised "
-                                f"date. {worst['milestone']}: {worst['milestone_delay_days']['likely']} day(s) past target, "
+                                f"{p['promise_id']} broke: {eid} still hasn't arrived, so it is at least {late} working day(s) "
+                                f"later than the schedule assumes. {worst['milestone']}: "
+                                f"{worst['milestone_delay_days']['likely']} day(s) past target, "
                                 f"{worst['float_before_days']} day(s) of float before this slip ({stored['impact_id']}).",
                                 data={"promise_id": p["promise_id"], "impact_id": stored["impact_id"]})
         vendor = p["promisor"]["id"] if p["promisor"]["kind"] == "vendor" else None

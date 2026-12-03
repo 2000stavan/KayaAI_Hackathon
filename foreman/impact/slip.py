@@ -99,6 +99,58 @@ def analyze(g: Graph, entity_id: str, slip: dict[str, Any] | int | None = None, 
     return out
 
 
+def fmt_range(r: dict[str, int]) -> str:
+    return str(r["min"]) if r["min"] == r["max"] else f"{r['min']}-{r['max']}"
+
+
+def expected_slip(conn: sqlite3.Connection, g: Graph, entity_id: str, today: str,
+                  promise: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """How many working days later than the schedule assumes an item will now arrive.
+
+    The schedule is not re-statused as simulated days pass, so the graph still assumes a late submittal
+    starts review at max(data date, required-by date) and a PO delivers on its promised delivery date.
+    This works out the real expectation from the evidence, in code:
+    - a live (open / at-risk) promise with a date: it arrives within that promise's window, but never before today;
+    - a broken promise, or no dated promise: it isn't here yet, so at the earliest it arrives today.
+    Returns {"slip": {min, likely, max}, "promise": promise or None, "why": text, "soft": bool}, or None if the item
+    isn't one that is still waiting to arrive (already received, or not on the graph).
+    """
+    from foreman.calendar import working_days_between
+    from foreman.promises.ledger import list_promises
+
+    node = node_for_entity(g, entity_id)
+    if node is None:
+        return None
+    n = g.nodes[node]
+    if n.kind == "submittal":
+        row = conn.execute("SELECT status FROM submittals WHERE submittal_id=?", (entity_id,)).fetchone()
+        if not row or row[0] != "not_submitted":
+            return None   # received: its review is already on the schedule
+    elif n.kind != "delivery":
+        return None
+    planned = n.min_start
+    t = working_days_between(g.data_date, today)
+    if promise is None:
+        live = [p for p in list_promises(conn, entity_id=entity_id)
+                if p["status"] in ("open", "at_risk", "broken") and p["due"]]
+        promise = live[-1] if live else None
+    if promise and promise["status"] != "broken" and promise["due"]:
+        due = promise["due"]
+        e = max(working_days_between(g.data_date, due["earliest"]), t)
+        l = max(working_days_between(g.data_date, due["latest"]), t)
+        when = due["latest"] if due["earliest"] == due["latest"] else f"{due['earliest']} to {due['latest']}"
+        why = (f"{promise['promisor']['name']} promised \"{promise['quote']}\" ({when}, {promise['promise_id']}, "
+               f"{promise['status'].replace('_', ' ')})")
+        soft = e != l
+    else:
+        e = l = max(t, planned)
+        why = (f"{promise['promisor']['name']}'s promise \"{promise['quote']}\" is broken ({promise['promise_id']}) "
+               f"and it still hasn't arrived as of {today}") if promise else f"it still hasn't arrived as of {today}"
+        soft = False
+    lo, hi = max(0, e - planned), max(0, l - planned)
+    return {"slip": {"min": lo, "likely": (lo + hi) // 2, "max": hi}, "promise": promise, "why": why, "soft": soft}
+
+
 def rank(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Order by likely milestone delay (desc), then float before target (asc). Sets rank 1..n."""
     ordered = sorted(results, key=lambda x: (-x["milestone_delay_days"]["likely"], x["float_before_days"],

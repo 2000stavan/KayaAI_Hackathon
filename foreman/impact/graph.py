@@ -83,8 +83,11 @@ def build_graph(conn: sqlite3.Connection) -> Graph:
             continue
         sid = s["submittal_id"]
         if s["status"] in ("under_review", "submitted") and s["submitted_sim_date"]:
-            elapsed = max(0, _idx(s["submitted_sim_date"], dd))
-            dur, start = max(0, int(s["review_days"]) - elapsed), 0
+            sub = _idx(dd, s["submitted_sim_date"])
+            if sub > 0:   # received during the simulation: its review starts the day it arrived
+                dur, start = int(s["review_days"]), sub
+            else:
+                dur, start = max(0, int(s["review_days"]) + sub), 0
         else:
             dur, start = int(s["review_days"]), max(0, _idx(dd, s["required_by_sim_date"]))
         add(Node(sid, "submittal", dur, f"Submittal review: {s['description']}", min_start=start,

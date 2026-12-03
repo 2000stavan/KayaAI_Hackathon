@@ -95,7 +95,7 @@
     "job_status": "done",
     "outbound_messages": 1,
     "report_contains": [
-      "SUB-26-05 is on the critical path to MS-HALL1-RFS, and is already 2 working day(s) behind the target",
+      "MS-HALL1-RFS moves 3 working day(s) later, to 5 past its target 2027-06-23; it was already 2 behind before this",
       "Schedule change on A-2140: duration 10 -> 14"
     ]
   }
