@@ -162,3 +162,24 @@ def test_chase_quotes_the_broken_promise_word_for_word(tmp_path) -> None:
     assert {"type": "email", "ref": "MSG-0004", "locator": {"quote": "we will have the revised shop drawings to you by Friday"}} in p["sources"]
     q = build_payload(eng.conn, "send_email", {"to_vendor": "VEN-05", "about": "SUB-23-02"}, eng.today)   # no promise on record
     assert "wrote" not in q["body"] and not any(s["type"] == "promise" for s in q["sources"])
+
+
+def test_command_line_mistakes_get_a_clear_message_not_a_traceback(tmp_path, capsys) -> None:
+    """Final check 4 Dec: a judge without a key, or with a typo, sees what to do instead of a Python traceback.
+    Unseen jobs without a model must stop BEFORE running, or every job would be recorded as 'refused'."""
+    from foreman.sim import demo, timeline
+
+    assert unseen.main([str(tmp_path / "jobs.json")]) == 1
+    assert "BRIEF.md" in capsys.readouterr().err
+    assert unseen.main([str(REPO_ROOT / "scenarios" / "unseen" / "practice_jobs.json")]) == 1   # tests never have a key
+    assert "Unseen jobs need the live model" in capsys.readouterr().err
+    assert not list((REPO_ROOT / "scenarios" / "unseen").glob("practice_results*.md.tmp"))
+    assert runner.main([str(tmp_path / "nope.json")]) == 1
+    assert runner.main([str(REPO_ROOT / "scenarios" / "live" / "JOB-C.json"), "--db", str(tmp_path / "c.db"), "--fresh"]) == 1
+    assert "No API key" in capsys.readouterr().err
+    assert demo.main(["--live", "--db", str(tmp_path / "l.db")]) == 1
+    db = tmp_path / "t.db"
+    runner.run(runner.load_scenario(REPO_ROOT / "scenarios" / "S1.json"), db, fresh=True)
+    assert timeline.main(["--db", str(db), "--job", "JOB-9"]) == 1
+    assert "no job JOB-9" in capsys.readouterr().err
+    assert timeline.main(["--db", str(tmp_path / "none.db"), "--job", "JOB-0001"]) == 1

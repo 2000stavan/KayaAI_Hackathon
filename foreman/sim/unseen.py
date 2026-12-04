@@ -90,6 +90,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("jobs", type=Path, help='JSON: {"label": "...", "jobs": [{"id": "U1", "instruction": "..."}]}')
     ap.add_argument("--out", type=Path, help="markdown results file (default: next to the jobs file)")
     args = ap.parse_args(argv)
+    if not args.jobs.exists():
+        print(f"error: {args.jobs} not found. The outside writer copies scenarios/unseen/jobs.template.json to "
+              f"jobs.json and fills it in (see scenarios/unseen/BRIEF.md).", file=sys.stderr)
+        return 1
+    from foreman.engine import llm as llm_mod
+    try:   # without a model every job would be recorded as "refused": stop before running any
+        llm_mod.make_llm()
+    except llm_mod.LLMError as e:
+        print(f"error: {e} Unseen jobs need the live model.", file=sys.stderr)
+        return 1
     spec = json.loads(args.jobs.read_text(encoding="utf-8"))
     results = []
     with tempfile.TemporaryDirectory() as d:

@@ -17,7 +17,7 @@ from foreman.config import REPO_ROOT
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run the Foreman Job A demo end to end.")
     ap.add_argument("--pace", type=float, default=0.0, help="seconds to pause between steps (for a real Ctrl+C on camera)")
-    ap.add_argument("--live", action="store_true", help="let the model (XAI_API_KEY) plan and read emails instead of the scripted stand-ins")
+    ap.add_argument("--live", action="store_true", help="let the live model (key in .env) plan and read emails instead of the scripted stand-ins")
     ap.add_argument("--db", default=str(REPO_ROOT / "demo.db"))
     ap.add_argument("--resume", action="store_true", help="continue a demo that was killed instead of starting over")
     args = ap.parse_args(argv)
@@ -33,9 +33,10 @@ def main(argv: list[str] | None = None) -> int:
         sc["promise_extractor"] = "model"
         sc.pop("expected", None)
     from foreman.engine.executor import EngineError
+    from foreman.engine.llm import LLMError
     try:
         card = runner.run(sc, args.db, fresh=not args.resume)
-    except EngineError as e:
+    except (EngineError, LLMError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     runner.print_scorecard(card, sc["title"])

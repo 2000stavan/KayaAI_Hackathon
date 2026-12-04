@@ -30,7 +30,7 @@ Do every take on a fresh database. Keep the raw recordings.
 5. **Impact Graph:** deterministic critical path; switchgear = risk #1 (2 days float to ready-for-service); chiller slip = 1 day past target; matches 3 hand-checked examples.
 6. **Built to be trusted:** approvals for everything irreversible; action keys + real kill test (1 email, 0 duplicates); citation checker; confidence from checks; D-18 follow-up policy; emails only to known contacts; impact notices written by code.
 7. **Architecture:** the diagram from the README; "the model proposes, the code decides".
-8. **Results and cost:** 12 scenarios pass on a fresh clone; Job C live; unseen-job grades; Job A live 21 calls / $0.125 / 93 s; grok-4.7, prices as of 2 Dec 2026.
+8. **Results and cost:** 13 scenarios pass on a fresh clone; Job C live; unseen-job grades; Job A live 21 calls / $0.125 / 93 s; grok-4.7, prices as of 2 Dec 2026.
 9. **Roadmap:** forks, earned autonomy, ChaosBench, real email outbox, live judge-as-vendor at the finale, Track 03 specialists, Procore / P6.
 (Optional 10: Data: synthetic Project Alpha; real UFGS section numbers; how it was built.)
 

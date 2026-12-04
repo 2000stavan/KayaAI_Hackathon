@@ -208,11 +208,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fresh", action="store_true", help="delete the database first and start the scenario over")
     ap.add_argument("--json", action="store_true", help="print the scorecard as JSON")
     args = ap.parse_args(argv)
+    if not args.scenario.exists():
+        print(f"error: no scenario file at {args.scenario} (see the scenarios/ folder)", file=sys.stderr)
+        return 1
     sc = load_scenario(args.scenario)
     from foreman.engine.executor import EngineError
+    from foreman.engine.llm import LLMError
     try:
         card = run(sc, args.db, fresh=args.fresh)
-    except EngineError as e:
+    except (EngineError, LLMError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     if args.json:

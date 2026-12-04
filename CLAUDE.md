@@ -28,4 +28,4 @@ The full context is in `docs/`. Start with `docs/00-INDEX.md`. Key files:
 12. **Always read files with `encoding="utf-8"`** (plus `newline=""` for CSV). Teammates run Windows, which defaults to cp1252.
 
 ## Status
-Phases P0–P7 are built; P8 and P9 are partly done (still open: unseen jobs by an outsider, deck, video, fresh-clone test, submission). See `TASKS.md` for the live checklist and progress log. Stack: Python + `uv`; model provider xAI Grok (D-20). Try it offline with `uv run foreman-demo`; `uv run pytest` runs everything with a fake model. Remaining open questions (division, deadline time, roles) are in `docs/10-RISKS-AND-DECISIONS.md` §2.
+All build phases are done and the code is ready to freeze; still open: unseen jobs by an outsider, deck, video, submission. See `TASKS.md` for the live checklist and progress log. Stack: Python + `uv`; model xAI Grok 4.7 (D-20), direct or through OpenRouter. Try it offline with `uv run foreman-demo`; `uv run pytest` runs everything with a fake model. Remaining open questions (division, deadline time, roles) are in `docs/10-RISKS-AND-DECISIONS.md` §2.

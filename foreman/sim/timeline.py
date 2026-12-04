@@ -98,8 +98,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--until", help="YYYY-MM-DD: show only what was known up to this simulated date")
     ap.add_argument("--html", type=Path, help="write a self-contained HTML page here")
     args = ap.parse_args(argv)
+    if not Path(args.db).exists():
+        print(f"error: no database at {args.db}", file=sys.stderr)
+        return 1
     conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
+    if not conn.execute("SELECT 1 FROM jobs WHERE job_id=?", (args.job,)).fetchone():
+        known = ", ".join(r[0] for r in conn.execute("SELECT job_id FROM jobs ORDER BY job_id")) or "none"
+        print(f"error: no job {args.job} in {args.db} (jobs: {known})", file=sys.stderr)
+        return 1
     t = collect(conn, args.job, args.until)
     if not t["days"]:
         print(f"No audit entries for {args.job} in {args.db}", file=sys.stderr)
