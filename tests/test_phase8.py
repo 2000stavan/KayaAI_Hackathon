@@ -144,6 +144,10 @@ def test_late_filter_means_at_least_and_submittal_id_filter(tmp_path) -> None:
     one = read_submittal_log(eng.conn, {"submittal_id": "SUB-26-05"}, eng.today)
     assert [r["submittal_id"] for r in one["rows"]] == ["SUB-26-05"] and one["rows"][0]["working_days_late"] == 10
     assert one["sources"] == [{"type": "submittal", "ref": "SUB-26-05"}]
+    # 0 means "any late item": approved or on-time submittals never come back from a lateness filter.
+    any_late = read_submittal_log(eng.conn, {"late_by_days_min": 0}, eng.today)["rows"]
+    assert any_late and all(r["status"] == "not_submitted" and r["working_days_late"] > 0 for r in any_late)
+    assert any_late == read_submittal_log(eng.conn, {"late_by_days_min": 1}, eng.today)["rows"]
 
 
 def test_chase_quotes_the_broken_promise_word_for_word(tmp_path) -> None:

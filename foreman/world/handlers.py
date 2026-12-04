@@ -43,7 +43,8 @@ def read_submittal_log(conn, inputs, today):
         late = working_days_between(r["required_by_sim_date"], today)
         r["working_days_late"] = late if r["status"] == "not_submitted" and late > 0 else 0
     if inputs.get("late_by_days_min") is not None:
-        rows = [r for r in rows if r["working_days_late"] >= int(inputs["late_by_days_min"])]   # "at least N"
+        # "At least N days late", and always actually late: 0 means "any late item", never "every submittal".
+        rows = [r for r in rows if r["working_days_late"] >= max(1, int(inputs["late_by_days_min"]))]
     return {"rows": rows, "sources": [{"type": "submittal", "ref": r["submittal_id"]} for r in rows]}
 
 
