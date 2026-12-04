@@ -123,8 +123,9 @@ def submit_job(instruction: str, project_id: str = "ALPHA", plan: list[dict[str,
         job_id = eng.submit_job(instruction, plan, project_id=project_id)
     else:
         if _llm() is None:
-            raise ToolError("No model is configured (set XAI_API_KEY), so Foreman can't plan from the instruction "
-                            "alone. Pass a `plan`, or configure the model.")
+            raise ToolError("No model is configured (set XAI_API_KEY in .env, or FOREMAN_API_KEY for OpenRouter; see "
+                            ".env.example), so Foreman can't plan from the instruction alone. Pass a `plan`, or "
+                            "configure the model.")
         from foreman.engine.agent import run_instruction
         job_id = run_instruction(eng, _llm(), instruction, project_id=project_id)
     return _out("submit_job", {"job": eng.job_dict(job_id), "plan": eng.steps_dicts(job_id)})
